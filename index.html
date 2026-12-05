@@ -25369,7 +25369,7 @@ b.addEventListener('click',function(){n.hidden=true;try{localStorage.setItem(K,'
 .bdl path{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
 .bdh{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--muted);pointer-events:none}
 .bdcur-box{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
-.bdcur{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:2px;font-size:11px;line-height:1;transition:transform .65s linear;will-change:transform}
+.bdcur{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:2px;font-size:11px;line-height:1;transition:transform .2s linear;will-change:transform}
 .bdcur span{margin-top:14px;padding:2px 6px;border-radius:999px;color:#fff;white-space:nowrap}
 .bdn{position:absolute;box-sizing:border-box;overflow:hidden;border-radius:10px;background:var(--surface);color:var(--ink);border:1.5px solid var(--line);display:flex;flex-direction:column;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .bdn.main{border:2.5px solid var(--accent)}
@@ -25790,7 +25790,7 @@ function saveNow(mid){   /* mid: salvataggio a metà trascinamento, non è un pa
   if(ok)pushDirty();
   return ok;
 }
-function save(){clearTimeout(st);st=setTimeout(function(){saveNow()},350)}
+function save(){clearTimeout(st);st=setTimeout(function(){saveNow()},120)}
 /* ---- cronologia per «annulla»: ogni passo ricorda solo gli elementi cambiati, così le modifiche dei colleghi restano ---- */
 var HI={};   /* per progetto: {base: copia degli elementi, mb: passi della lavagna, ch: passi delle schede} */
 function same(a,b){return a===b||JSON.stringify(a)===JSON.stringify(b)}
@@ -26691,7 +26691,7 @@ bd.addEventListener('pointermove',function(ev){
     var e=drag.el;e.style.left=o.x+'px';e.style.top=o.y+'px';e.style.width=rw+'px';e.style.height=rh+'px';e.style.setProperty('--f',nscale(o));
     var im=e.querySelector('img');if(im){im.style.flex='1 1 0';im.style.minHeight='0';im.style.height='auto'}
     drawLinks();
-    if(!SY.dragT&&SY.un){SY.dragT=setTimeout(function(){SY.dragT=null;if(drag&&drag.moved)saveNow(true)},450)}
+    if(!SY.dragT&&SY.un){SY.dragT=setTimeout(function(){SY.dragT=null;if(drag&&drag.moved)saveNow(true)},150)}
   }
   else if(drag.k==='mq'){
     if(Math.abs(r.top-drag.top)>0.5){window.scrollBy(0,r.top-drag.top);r=bd.getBoundingClientRect()}   /* la lavagna resta ferma mentre si seleziona */
@@ -26712,9 +26712,9 @@ bd.addEventListener('pointermove',function(ev){
       if(el){el.style.left=o.x+'px';el.style.top=o.y+'px'}
       if(it.n)anyN=true});
     if(anyN)drawLinks();
-    if(!SY.dragT&&SY.un){SY.dragT=setTimeout(function(){SY.dragT=null;if(drag&&drag.moved)saveNow(true)},450)}
+    if(!SY.dragT&&SY.un){SY.dragT=setTimeout(function(){SY.dragT=null;if(drag&&drag.moved)saveNow(true)},150)}
   }
-  else{var z=V().z;drag.o.x=Math.round(drag.ox+dx/z);drag.o.y=Math.round(drag.oy+dy/z);drag.el.style.left=drag.o.x+'px';drag.el.style.top=drag.o.y+'px';if(drag.k==='node'){drawLinks();var tg0=dropTarget(ev,drag.o);Array.prototype.forEach.call(bw.querySelectorAll('.bdn.drop'),function(e){e.classList.remove('drop')});if(tg0){var te=bw.querySelector('.bdn[data-id="'+tg0.id+'"]');if(te)te.classList.add('drop')}}if(!SY.dragT&&SY.un){SY.dragT=setTimeout(function(){SY.dragT=null;if(drag&&drag.moved)saveNow(true)},450)}}
+  else{var z=V().z;drag.o.x=Math.round(drag.ox+dx/z);drag.o.y=Math.round(drag.oy+dy/z);drag.el.style.left=drag.o.x+'px';drag.el.style.top=drag.o.y+'px';if(drag.k==='node'){drawLinks();var tg0=dropTarget(ev,drag.o);Array.prototype.forEach.call(bw.querySelectorAll('.bdn.drop'),function(e){e.classList.remove('drop')});if(tg0){var te=bw.querySelector('.bdn[data-id="'+tg0.id+'"]');if(te)te.classList.add('drop')}}if(!SY.dragT&&SY.un){SY.dragT=setTimeout(function(){SY.dragT=null;if(drag&&drag.moved)saveNow(true)},150)}}
 });
 /* sostituisci: trascinando un nodo sopra un altro, il primo prende il posto del secondo */
 function dropTarget(ev,o){
@@ -26925,7 +26925,7 @@ function pushDirty(){
       if(gen!==SY.gen)return;
       sent.forEach(function(p){if(!SY.dirty[p[0]])SY.dirty[p[0]]=p[1]});
       if(err&&err.code==='permission-denied'){setLive('denied');return}
-      setLive('err');clearTimeout(SY.rt);SY.rt=setTimeout(pushDirty,6000);
+      setLive('err');clearTimeout(SY.rt);SY.rt=setTimeout(pushDirty,3000);
     });
   })();
 }
@@ -27128,7 +27128,7 @@ function paintPres(){
 }
 var SES=Math.random().toString(36).slice(2,8);
 function presId(){return SY.uid+'~'+SES}   /* uno per dispositivo/scheda: anche lo stesso account su due dispositivi si vede */
-function hello(){if(SY.ht)return;SY.ht=setTimeout(function(){SY.ht=null;presWrite()},300+Math.random()*500)}
+function hello(){if(SY.ht)return;SY.ht=setTimeout(function(){SY.ht=null;presWrite()},100+Math.random()*200)}
 function presWrite(){
   if(!SY.un)return;   /* anche chi può solo guardare risulta online */
   var s=selId||'',t=Date.now();SY.lastSel=s;
@@ -27140,7 +27140,7 @@ function curMove(ev){
   if(!D||!SY.un)return;
   var r=bd.getBoundingClientRect(),v=V();
   SY.cur={x:(ev.clientX-r.left-v.x)/v.z,y:(ev.clientY-r.top-v.y)/v.z};
-  if(!SY.cw)SY.cw=setTimeout(function(){SY.cw=null;presWrite()},650);
+  if(!SY.cw)SY.cw=setTimeout(function(){SY.cw=null;presWrite()},200);
 }
 bd.addEventListener('pointermove',curMove);
 /* scheda nascosta: il cursore si toglie ma si resta online; al ritorno ci si ripresenta */
@@ -27161,7 +27161,7 @@ function paintCursors(){
   Array.prototype.slice.call(box.children).forEach(function(e){if(!keep[e.getAttribute('data-u')])box.removeChild(e)});
 }
 setInterval(function(){if(D&&!pPp.hidden)paintCursors()},1500);
-function presSoon(){if(!SY.un||(selId||'')===SY.lastSel)return;clearTimeout(SY.pt);SY.pt=setTimeout(presWrite,600)}
+function presSoon(){if(!SY.un||(selId||'')===SY.lastSel)return;clearTimeout(SY.pt);SY.pt=setTimeout(presWrite,200)}
 function linkCode(pid){try{var L=JSON.parse(localStorage.getItem('ciak-team-links')||'{}')['ciak-project-'+pid];return (L&&L.code)||''}catch(e){return ''}}
 function fsReady(){try{return !!(window.firebase&&window.firebase.apps&&window.firebase.apps.length&&window.firebase.auth().currentUser&&window.firebase.firestore)}catch(e){return false}}
 function myName(){try{var m=JSON.parse(localStorage.getItem('ciak-team-me')||'{}');return String(m.name||'').slice(0,40)}catch(e){return ''}}
