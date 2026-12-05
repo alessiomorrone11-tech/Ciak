@@ -25369,7 +25369,7 @@ b.addEventListener('click',function(){n.hidden=true;try{localStorage.setItem(K,'
 .bdl path{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
 .bdh{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--muted);pointer-events:none}
 .bdcur-box{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
-.bdcur{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:2px;font-size:11px;line-height:1;transition:transform .35s linear;will-change:transform}
+.bdcur{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:2px;font-size:11px;line-height:1;transition:transform .65s linear;will-change:transform}
 .bdcur span{margin-top:14px;padding:2px 6px;border-radius:999px;color:#fff;white-space:nowrap}
 .bdn{position:absolute;box-sizing:border-box;overflow:hidden;border-radius:10px;background:var(--surface);color:var(--ink);border:1.5px solid var(--line);display:flex;flex-direction:column;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .bdn.main{border:2.5px solid var(--accent)}
@@ -26976,7 +26976,14 @@ function onSnap(q,gen){
       pres=true;
       if(c.type==='removed'){delete SY.online[eid];return}
       var pd=parseDoc(c.doc.data());
-      if(pd&&eid!==SY.uid)SY.online[eid]={n:String(pd.n||'Collaboratore'),s:String(pd.s||''),t:+pd.t||0,cx:pd.cx==null?null:+pd.cx,cy:pd.cy==null?null:+pd.cy,ct:+pd.ct||0};
+      if(pd&&eid!==presId()){
+        /* l'orologio degli altri dispositivi può essere avanti o indietro: conta quando l'aggiornamento arriva qui.
+           Solo per ciò che c'era già all'apertura si guarda l'ora scritta, per non mostrare chi se n'è andato da tempo */
+        var now=Date.now(),old=SY.online[eid],age=Math.abs(now-(+pd.t||0));
+        if(first&&age>86400000)pcol().doc('_pre.p.'+eid).delete().catch(function(){});   /* resti di sessioni chiuse male */
+        SY.online[eid]={n:String(pd.n||'Collaboratore'),s:String(pd.s||''),at:first?(age<90000?now:0):now,cx:pd.cx==null?null:+pd.cx,cy:pd.cy==null?null:+pd.cy};
+        if(!first&&!(old&&old.at))hello();   /* è arrivato qualcuno: mi faccio vedere subito */
+      }
       return;
     }
     if(k!=='n'&&k!=='t'&&k!=='c')return;
@@ -27056,7 +27063,7 @@ function remoteRender(){
 function colorOfU(u){var a=0,i;for(i=0;i<u.length;i++)a=(a*31+u.charCodeAt(i))>>>0;return 'hsl('+(a%360)+',62%,45%)'}
 function others(){
   var now=Date.now(),o=[];
-  Object.keys(SY.online).forEach(function(u){var m=SY.online[u];if(now-m.t<90000)o.push({u:u,n:m.n,s:m.s})});
+  Object.keys(SY.online).forEach(function(u){var m=SY.online[u];if(now-m.at<90000)o.push({u:u,n:m.n,s:m.s})});
   return o;
 }
 /* modalità leggera: con più di 10 persone sulla lavagna si disegnano immagini ridotte e niente anteprime dei link.
@@ -27119,28 +27126,33 @@ function paintPres(){
     if(e){e.setAttribute('data-pres',m.u);e.style.boxShadow='0 0 0 3px '+colorOfU(m.u);e.title=m.n+' sta lavorando qui'}
   });
 }
+var SES=Math.random().toString(36).slice(2,8);
+function presId(){return SY.uid+'~'+SES}   /* uno per dispositivo/scheda: anche lo stesso account su due dispositivi si vede */
+function hello(){if(SY.ht)return;SY.ht=setTimeout(function(){SY.ht=null;presWrite()},300+Math.random()*500)}
 function presWrite(){
-  if(!SY.un||SY.ro)return;
-  var s=selId||'',t=Date.now(),cu=SY.cur&&t-SY.ct<5000?SY.cur:null;SY.lastSel=s;
-  var o={n:SY.name||'Collaboratore',s:s,t:t};if(cu){o.cx=Math.round(cu.x);o.cy=Math.round(cu.y);o.ct=SY.ct}
-  pcol().doc('_pre.p.'+SY.uid).set({d:JSON.stringify(o),by:SY.uid,rev:t,pre:1}).catch(function(){});
+  if(!SY.un)return;   /* anche chi può solo guardare risulta online */
+  var s=selId||'',t=Date.now();SY.lastSel=s;
+  var o={n:SY.name||'Collaboratore',s:s,t:t};if(SY.cur){o.cx=Math.round(SY.cur.x);o.cy=Math.round(SY.cur.y)}
+  pcol().doc('_pre.p.'+presId()).set({d:JSON.stringify(o),by:SY.uid,rev:t,pre:1}).catch(function(){});
 }
 /* il mio cursore sulla lavagna, in coordinate della lavagna, al massimo ~1,5 volte al secondo */
 function curMove(ev){
-  if(!D||!SY.un||SY.ro)return;
+  if(!D||!SY.un)return;
   var r=bd.getBoundingClientRect(),v=V();
-  SY.cur={x:(ev.clientX-r.left-v.x)/v.z,y:(ev.clientY-r.top-v.y)/v.z};SY.ct=Date.now();
+  SY.cur={x:(ev.clientX-r.left-v.x)/v.z,y:(ev.clientY-r.top-v.y)/v.z};
   if(!SY.cw)SY.cw=setTimeout(function(){SY.cw=null;presWrite()},650);
 }
 bd.addEventListener('pointermove',curMove);
+/* scheda nascosta: il cursore si toglie ma si resta online; al ritorno ci si ripresenta */
+document.addEventListener('visibilitychange',function(){if(!SY.un)return;if(document.hidden)SY.cur=null;presWrite()});
 bd.addEventListener('pointerleave',function(){if(SY.cur){SY.cur=null;clearTimeout(SY.cw);SY.cw=null;presWrite()}});
-/* i cursori dei colleghi: freccia colorata col nome, spariscono se fermi da più di 5 secondi */
+/* i cursori dei colleghi: freccia colorata col nome, restano finché il loro puntatore è sulla lavagna */
 var CURSVG='<svg width="16" height="20" viewBox="0 0 16 20" aria-hidden="true"><path d="M1 1l13 8-6 1.5L5.5 17z" fill="currentColor" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 function paintCursors(){
   var box=Q('#bdCur');if(!box)return;
-  var now=Date.now(),v=D?V():null,keep={};
+  var v=D?V():null,keep={};
   if(D&&SY.state==='live')others().forEach(function(m){
-    var o=SY.online[m.u];if(!o||o.cx==null||o.cy==null||now-(o.ct||0)>5000)return;
+    var o=SY.online[m.u];if(!o||o.cx==null||o.cy==null)return;
     keep[m.u]=1;
     var el=box.querySelector('[data-u="'+m.u+'"]');
     if(!el){el=h('div',{'class':'bdcur','data-u':m.u});el.style.color=colorOfU(m.u);el.innerHTML=CURSVG;var sp=h('span',{text:m.n});sp.style.background=colorOfU(m.u);el.appendChild(sp);box.appendChild(el)}
@@ -27158,9 +27170,9 @@ function syncStop(unloading){
   if(SY.un){
     try{if(!SY.ro)pushDirty()}catch(e){}
     try{SY.un()}catch(e){}
-    if(unloading&&SY.fs&&SY.uid&&SY.code){try{pcol().doc('_pre.p.'+SY.uid).delete().catch(function(){})}catch(e){}}
+    if(unloading&&SY.fs&&SY.uid&&SY.code){try{pcol().doc('_pre.p.'+presId()).delete().catch(function(){})}catch(e){}}
   }
-  SY.un=null;SY.gen++;clearInterval(SY.beat);clearTimeout(SY.rt);clearTimeout(SY.pt);clearTimeout(SY.wait);
+  SY.un=null;SY.gen++;clearInterval(SY.beat);clearTimeout(SY.ht);SY.ht=null;clearTimeout(SY.rt);clearTimeout(SY.pt);clearTimeout(SY.wait);
   SY.online={};SY.B={};SY.cur=null;SY.first=true;SY.tomb={};SY.state='local';SY.code='';
   pPp.classList.remove('ro');SY.ro=false;
 }
@@ -27187,7 +27199,7 @@ function syncStart(){
       if(!(e&&e.code==='permission-denied'))SY.wait=setTimeout(function(){if(gen===SY.gen)syncStart()},10000);
     });
     presWrite();
-    SY.beat=setInterval(function(){if(!document.hidden){presWrite();paintLive()}},25000);
+    SY.beat=setInterval(function(){presWrite();paintLive();paintCursors()},25000);
   })();
 }
 /* schede e progetto */
