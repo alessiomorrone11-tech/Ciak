@@ -15123,7 +15123,7 @@ function giveSb(d){
 function hasSb(id){return readIndex().some(function(x){return x.id===id})}
 function edGive(pid,ed){
   if(!hasSb(pid))return false;
-  try{var raw=localStorage.getItem(PK(pid));if(!raw)return false;var d=JSON.parse(raw);d.ed=ed;localStorage.setItem(PK(pid),JSON.stringify(d))}catch(e){return false}
+  try{var raw=localStorage.getItem(PK(pid));if(!raw)return false;var d=JSON.parse(raw);d.ed=ed;localStorage.setItem(PK(pid),JSON.stringify(d));var ix=readIndex();ix.forEach(function(x){if(x.id===pid)x.updated=Date.now()});writeIndex(ix)}catch(e){return false}
   if(curId===pid&&S){S.ed=ed;lastSaved=JSON.stringify(S)}
   edHide(edHidden().filter(function(x){return x!==pid}));
   try{edHubRender()}catch(e){}
@@ -22630,13 +22630,148 @@ function aProfSeen(d,isFirst){
   me.av=d.av;acd.edit=false;acd.crop=null;var pp=avPhotoOf(d.av);if(pp)jset('ciak-acct-photo',pp);jset('ciak-team-me',me);render();   /* all'accesso vince l'avatar dell'account */
   if(uid)Object.keys(links).forEach(function(k){writePresence(k)});
 }
+/* ---------- ACCOUNT: sezione Produzione (organizzazione set, mood board e schede personaggio, ODG) ----------
+   Il bollettino d'Edizione viaggia già dentro lo storyboard. Qui ogni «voce» (set~<pid>, pre~<pid>, odg~<id>) è un
+   documento «_prod~voce» nella stessa raccolta dei progetti (nessuna regola nuova), col testo a pezzi in items/c0, c1… */
+var PRODP='_prod~',ODGK='ciak-odg-v1',ypM=null,ypR={},ypT=null,ypBusy={},ypCache={},ypReady=false,ypGen=0,YPCH=200000;
+function ypHash(s){return s==null?'':Core.hash(s)}
+function ypHashC(e,s){var c=ypCache[e];if(!c||c.s!==s)c=ypCache[e]={s:s,h:ypHash(s)};return c.h}
+function ypOdg(){var a=jget(ODGK,[]);return Array.isArray(a)?a:[]}
+function ypRead(e){
+  var t=e.split('~')[0],id=e.slice(t.length+1);
+  if(t==='odg'){var o=ypOdg().filter(function(x){return x&&x.id===id})[0];return o?JSON.stringify(o):null}
+  return LS.getItem('ciak-'+t+'-'+id);
+}
+function ypWrite(e,v){
+  var t=e.split('~')[0],id=e.slice(t.length+1);
+  if(t==='odg'){
+    var a=ypOdg(),i=-1;a.forEach(function(x,k){if(x&&x.id===id)i=k});
+    if(v==null){if(i>=0)a.splice(i,1)}else if(i>=0)a[i]=JSON.parse(v);else a.push(JSON.parse(v));
+    _set.call(LS,ODGK,JSON.stringify(a));
+  }else if(v==null)LS.removeItem('ciak-'+t+'-'+id);else _set.call(LS,'ciak-'+t+'-'+id,v);
+}
+/* il progetto a cui appartiene la voce: i progetti in team li governa il team; quelli non più in elenco (cestino) non si toccano */
+function ypOwn(e){
+  var t=e.split('~')[0],id=e.slice(t.length+1);if(t==='odg')return true;
+  if(t==='pre'&&links['ciak-project-'+id])return false;
+  return jget('ciak-index-v2',[]).some(function(m){return m.id===id});
+}
+function ypEntries(){
+  var out={};
+  for(var i=0;i<LS.length;i++){var k=LS.key(i),m=/^ciak-(set|pre)-(.+)$/.exec(k||'');if(m&&m[2]!=='last')out[m[1]+'~'+m[2]]=1}
+  ypOdg().forEach(function(o){if(o&&o.id)out['odg~'+o.id]=1});
+  Object.keys(ypM.e).forEach(function(e){out[e]=1});Object.keys(ypR).forEach(function(e){out[e]=1});
+  return Object.keys(out);
+}
+/* prima sincronizzazione di una voce presente sia qui sia nel cloud: si uniscono, non si perde nulla */
+function ypMerge(e,local,remote){
+  var t=e.split('~')[0];
+  try{
+    var L=JSON.parse(local),R=JSON.parse(remote);
+    function byId(a,b){var s={},o=[];(b||[]).concat(a||[]).forEach(function(x){var k=x&&x.id!=null?x.id:JSON.stringify(x);if(!s[k]){s[k]=1;o.push(x)}});return o}
+    if(t==='pre'){
+      var A=L.board||{},B=R.board||{},C={};Object.keys(A).forEach(function(k){C[k]=A[k]});Object.keys(B).forEach(function(k){C[k]=B[k]});
+      C.nodes=byId(A.nodes,B.nodes);C.notes=byId(A.notes,B.notes);
+      return JSON.stringify({board:C,chars:byId(L.chars,R.chars)});
+    }
+    if(t==='set'){
+      var M={};Object.keys(L).concat(Object.keys(R)).forEach(function(k){
+        var s={},o=[];(R[k]||[]).concat(L[k]||[]).forEach(function(r){var full=r&&Object.keys(r).some(function(c){return r[c]}),j=JSON.stringify(r);if(full&&!s[j]){s[j]=1;o.push(r)}});M[k]=o});
+      return JSON.stringify(M);
+    }
+  }catch(x){}
+  return remote;
+}
+/* non si cambia sotto le dita ciò che si sta scrivendo o trascinando */
+function ypTyping(){
+  var h=$('#hubPr');if(!h||h.hidden)return false;
+  var a=document.activeElement;
+  return busy()||Date.now()-act<1500||!!(a&&h.contains(a)&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable));
+}
+function ypRefresh(e){
+  var t=e.split('~')[0],id=e.slice(t.length+1);
+  try{
+    if(t==='odg'){var p=$('#prPaneOdg');if(p&&!p.hidden&&window.__ciakOdg)window.__ciakOdg.render()}
+    else if(window.__ciakPre&&window.__ciakPre.reload)window.__ciakPre.reload(id);
+  }catch(x){console.warn('[Produzione]',x)}
+}
+function ypKeep(){jset('ciak-acct-prod',ypM)}
+function ypItems(e){return aCol().doc(PRODP+e).collection('items')}
+function ypFail(e,gen){return function(err){if(gen!==ypGen)return;ypBusy[e]=Date.now()+20000;acct.state='Sync account non riuscita: '+aErr(err);render()}}
+function ypDone(e,h,gen){if(gen!==ypGen)return false;ypM.e[e]={h:h};ypKeep();delete ypBusy[e];return true}
+function ypPush(e,v){
+  var gen=ypGen,h=ypHash(v),dr=aCol().doc(PRODP+e),n=v==null?0:Math.ceil(v.length/YPCH),old=(ypR[e]&&ypR[e].n)||0,i,p=Promise.resolve();
+  ypBusy[e]=Infinity;
+  function put(i){p=p.then(function(){return ypItems(e).doc('c'+i).set({d:v.slice(i*YPCH,(i+1)*YPCH)})})}
+  for(i=0;i<n;i++)put(i);
+  var doc={prod:1,e:e,n:n,h:h,del:v==null,updated:Date.now(),dev:DEV};
+  p.then(function(){return dr.set(doc)}).then(function(){
+    for(var j=n;j<old;j++)ypItems(e).doc('c'+j)['delete']().catch(function(){});
+    if(ypDone(e,h,gen)){ypR[e]=doc;acct.state=aCount();render()}
+  }).catch(ypFail(e,gen));
+}
+function ypPull(e,R){
+  var gen=ypGen,before=ypRead(e);
+  ypBusy[e]=Infinity;
+  (R.del?Promise.resolve(null):ypItems(e).get().then(function(q){
+    var m={},s='',i;q.docs.forEach(function(x){m[x.id]=x.data().d});
+    for(i=0;i<R.n;i++){if(typeof m['c'+i]!=='string')throw new Error('dati incompleti, riprovo');s+=m['c'+i]}
+    if(ypHash(s)!==R.h)throw new Error('dati incompleti, riprovo');
+    return s;
+  })).then(function(v){
+    if(gen!==ypGen)return;
+    if(ypRead(e)!==before||ypTyping()){delete ypBusy[e];return}   /* cambiato nel frattempo: si rivaluta al giro dopo */
+    var rec=ypM.e[e],out=v;
+    if(!rec&&before!=null&&v!=null)out=ypMerge(e,before,v);
+    ypWrite(e,out);
+    ypDone(e,R.del?'':R.h,gen);   /* se è stata unita, il giro dopo la rimanda al cloud */
+    ypRefresh(e);
+  }).catch(ypFail(e,gen));
+}
+function ypStep(e){
+  if(ypBusy[e]){if(Date.now()<ypBusy[e])return;delete ypBusy[e]}
+  var v=ypRead(e),lh=v==null?'':ypHashC(e,v),rec=ypM.e[e],R=ypR[e],rh=R?(R.del?'':R.h):null,own=ypOwn(e),t=e.split('~')[0];
+  if(t!=='odg'){var pid=e.slice(t.length+1);if(aDocs['sb-'+pid]===true||(t==='pre'&&links['ciak-project-'+pid]))return}
+  if(rec&&lh===rec.h){delete rec.dt}else if(rec&&!rec.dt){rec.dt=Date.now();ypKeep()}
+  if(!R){if(v!=null&&own)ypPush(e,v);return}
+  if(lh===rh){if(!rec||rec.h!==rh){ypM.e[e]={h:rh};ypKeep()}return}
+  if(v==null&&!own)return;
+  var pull;
+  if(!rec)pull=!(R.del&&v!=null);
+  else if(lh===rec.h)pull=true;
+  else if(rh===rec.h)pull=false;
+  else pull=R.updated>rec.dt;   /* cambiata da entrambe le parti: vince la più recente */
+  if(pull){if(!ypTyping())ypPull(e,R)}else if(own)ypPush(e,v);
+}
+function ypTick(){
+  if(!acct.on||!uid||!db||!ypReady)return;
+  ypEntries().forEach(function(e){try{ypStep(e)}catch(x){console.warn('[Produzione]',e,x)}});
+}
+function ypStop(){ypGen++;clearInterval(ypT);ypT=null;ypR={};ypBusy={};ypReady=false}
+function ypStart(u){
+  ypStop();
+  ypM=jget('ciak-acct-prod',null);if(!ypM||ypM.u!==u||!ypM.e)ypM={u:u,e:{}};
+  var gen=ypGen;
+  /* prima di spedire qualsiasi cosa si legge il cloud dal server (non dalla cache), così il primo accesso unisce e non sovrascrive */
+  (function first(){
+    if(gen!==ypGen)return;
+    if(!uid||!db){setTimeout(first,1000);return}
+    aCol().get({source:'server'}).then(function(q){
+      if(gen!==ypGen)return;
+      q.docs.forEach(function(x){if(x.id.indexOf(PRODP)===0&&!ypR[x.data().e])ypSeen(x.data())});ypReady=true;
+    },function(){setTimeout(first,10000)});
+  })();
+  ypT=setInterval(ypTick,2500);
+}
+function ypSeen(d){if(d&&d.prod&&d.e&&/^(set|pre|odg)~./.test(d.e))ypR[d.e]=d}
 function aOn(u){
+  ypStart(u);
   if(aUnsub){aUnsub();aUnsub=null}
   acct.on=true;acct.u=u;acct.state='Collegamento…';aDocs={};aKnown={};jset('ciak-acct',{u:u});
   var first=false;
   aUnsub=aCol().onSnapshot(function(q){
-    q.docs.forEach(function(x){if(x.id!==PROF&&x.id!==FOLD)aDocs[x.id]=!!x.data().del});
-    q.docChanges().forEach(function(ch){if(ch.doc.id===PROF){if(ch.type!=='removed')aProfSeen(ch.doc.data(),!first);return}if(ch.doc.id===FOLD){if(ch.type!=='removed')foldRemote(ch.doc.data().data);return}if(ch.type!=='removed')aSeen(ch.doc.id,ch.doc.data())});
+    q.docs.forEach(function(x){if(x.id!==PROF&&x.id!==FOLD&&x.id.indexOf(PRODP)!==0)aDocs[x.id]=!!x.data().del});
+    q.docChanges().forEach(function(ch){if(ch.doc.id.indexOf(PRODP)===0){if(ch.type!=='removed')ypSeen(ch.doc.data());return}if(ch.doc.id===PROF){if(ch.type!=='removed')aProfSeen(ch.doc.data(),!first);return}if(ch.doc.id===FOLD){if(ch.type!=='removed')foldRemote(ch.doc.data().data);return}if(ch.type!=='removed')aSeen(ch.doc.id,ch.doc.data())});
     if(!first){first=true;if(!q.docs.some(function(x){return x.id===FOLD}))foldRemote(null);if(me.av&&!q.docs.some(function(x){return x.id===PROF}))aPushProfile();['sb','sw'].forEach(function(kind){jget(idxKey(kind),[]).forEach(function(m){var d=(kind==='sw'?'sw-':'sb-')+m.id;if(!(d in aDocs))aPush(aLocalKey(kind,m.id))})})}
     acct.state=aCount();render();
   },function(e){acct.state=aErr(e);render()});
@@ -22655,7 +22790,7 @@ function aSignIn(u,p){
 function aSignOut(){
   if(!window.confirm('Uscire dall’account? I progetti restano su questo dispositivo ma smettono di sincronizzarsi.'))return;
   if(aUnsub){aUnsub();aUnsub=null}
-  acd.cred=null;pdStop();pdRoomClose();acct.on=false;acct.u=null;acct.state='';try{LS.removeItem('ciak-acct')}catch(e){}
+  ypStop();acd.cred=null;pdStop();pdRoomClose();acct.on=false;acct.u=null;acct.state='';try{LS.removeItem('ciak-acct')}catch(e){}
   fb.auth().signOut().then(function(){return fb.auth().signInAnonymously()}).then(function(c){uid=c.user.uid;render()}).catch(function(){render()});
   render();
 }
@@ -23484,7 +23619,7 @@ function acctView(b){
       h('div',{'class':'big'},[h('img',{src:avUrl(me.av)||svgUri(AV_NEUTRAL),alt:''}),h('div',{},[h('div',{style:'font-weight:700',text:acct.u}),
       h('div',{'class':'st'+(/non riuscita|Permesso|Regole/.test(acct.state)?' bad':''),text:acct.state||'—'})])]),
       h('div',{'class':'row',style:'margin-top:8px;gap:6px'},[
-        h('button',{'class':'tb',type:'button',text:'Sincronizza ora',onclick:function(){['sb','sw'].forEach(function(kind){jget(idxKey(kind),[]).forEach(function(m){aPush(aLocalKey(kind,m.id))})})}}),
+        h('button',{'class':'tb',type:'button',text:'Sincronizza ora',onclick:function(){ypBusy={};ypTick();['sb','sw'].forEach(function(kind){jget(idxKey(kind),[]).forEach(function(m){aPush(aLocalKey(kind,m.id))})})}}),
         h('button',{'class':'tb',type:'button',text:'Esci',onclick:aSignOut})])]));
     if(acd.cred)b.appendChild(h('div',{'class':'card'},[h('h4',{text:'Salva le credenziali'}),h('p',{'class':'msg',text:'Il file con nome utente e password non è stato salvato. Scegli dove metterlo (File, Drive, e-mail a te stesso…): senza email la password non si recupera.'}),
       h('div',{'class':'row'},[h('button',{'class':'tb p',type:'button',text:'Salva il file…',onclick:function(){credsSave(acd.cred.u,acd.cred.p)}}),h('button',{'class':'tb',type:'button',text:'Non serve',onclick:function(){acd.cred=null;render()}})])]));
@@ -27076,7 +27211,11 @@ function swOf(pid){
 var toSw=h('button',{type:'button','class':'btn',id:'chToSw',text:'Torna alla sceneggiatura'});
 Q('#chAdd').parentNode.appendChild(toSw);
 toSw.addEventListener('click',function(){var l=swOf(cur);if(!l)return;saveNow();syncStop();window.__ciakSwOpen(l);window.scrollTo(0,0)});
-window.__ciakPre={undo:undoPre,open:function(pid){
+window.__ciakPre={undo:undoPre,reload:function(pid){   /* dati arrivati dall'account: si rileggono dal browser */
+  if(cur!==pid||!D)return;
+  clearTimeout(st);D=load(cur);selId=null;arm=null;resetH();
+  if(!pPp.hidden)sub(curTab());
+},open:function(pid){
   saveNow();syncStop();cur=pid;
   try{localStorage.setItem('ciak-pre-last',pid)}catch(e){}
   Q('#ppTabSet').setAttribute('aria-selected','false');tMb.setAttribute('aria-selected','false');tCh.setAttribute('aria-selected','true');
