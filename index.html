@@ -29,7 +29,16 @@
 #lgSt:empty{display:none}
 #thPanel{max-height:calc(100vh - 80px);max-height:calc(100dvh - 80px);overflow-y:auto}
 #thPanel h3+#lgSel{margin-top:-4px}
-</style></head><body>
+</style><style id="pipCss">
+#btnPip[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#a-prev.pip{position:fixed;z-index:25;margin:0;box-shadow:0 12px 36px rgba(0,0,0,.35);min-width:260px;max-width:min(720px,calc(100vw - 16px));resize:horizontal;overflow:auto;padding:8px}
+#a-prev.pip .pvhead{cursor:grab;touch-action:none;margin-bottom:6px;gap:6px}
+#a-prev.pip .pvhead.dragging{cursor:grabbing}
+#a-prev.pip .pvhead h2{font-size:13px}
+#a-prev.pip .pvhead button,#a-prev.pip .pvhead select{cursor:pointer}
+#a-prev.pip #specs{display:none}
+</style>
+</head><body>
 <script>
 /* Modalità telefono: sola lettura. Solo 3D e commenti. Su desktop e tablet non cambia nulla.
    Per provarla da computer aggiungi ?mobile=1 all'indirizzo (?mobile=0 la esclude). */
@@ -978,6 +987,7 @@ body.in3d #acBtn,body.in3d #tmFab,body.in3d #thBtn,body.in3d #thPanel{display:no
         <button class="btn l-warm" data-add="light-warm"><svg class="ico"><use href="#i-light"/></svg>Luce calda</button>
         <button class="btn l-cold" data-add="light-cold"><svg class="ico"><use href="#i-light"/></svg>Luce fredda</button>
         <button class="btn" id="lightsAll" type="button" aria-pressed="true" title="Accende o spegne tutte le luci di questa inquadratura"><svg class="ico"><use href="#i-light"/></svg><span>Luci accese</span></button>
+        <button class="btn" id="physSim" type="button" title="Simula la fisica: gli oggetti liberi cadono, scivolano e urtano muri e mobili (Rapier). Poi scegli se mantenere o annullare"><svg class="ico"><use href="#i-cube"/></svg><span>Simula fisica</span></button>
         <button class="btn" id="namesToggle" type="button" aria-pressed="false" title="Nasconde i nomi di oggetti, stanze, muri, porte e finestre sulla pianta. Camere, luci e soggetti restano con il loro nome"><svg class="ico"><use href="#i-eyeoff"/></svg><span>Nascondi nomi</span></button>
         <button class="btn" data-add="wall"><svg class="ico"><use href="#i-wall"/></svg>Muro</button>
         <button class="btn" data-add="door"><svg class="ico"><use href="#i-door"/></svg>Porta</button>
@@ -985,15 +995,13 @@ body.in3d #acBtn,body.in3d #tmFab,body.in3d #thBtn,body.in3d #thPanel{display:no
         <button class="btn" data-add="room" title="Aggiunge una stanza con i suoi muri, accanto alle altre"><svg class="ico"><use href="#i-room"/></svg>Stanza</button>
         <button class="btn" data-add="balcony" title="Aggiunge un balcone: una stanza piccola con il parapetto, agganciata a una stanza (la selezionata, altrimenti la prima)"><svg class="ico"><use href="#i-room"/></svg>Balcone</button>
         <button class="btn" id="noteAdd" type="button" aria-pressed="false" title="Aggiunge un commento sulla pianta: tocca dove vuoi metterlo. Se tocchi un elemento, il commento resta legato a lui"><svg class="ico"><use href="#i-note"/></svg>Commento</button>
+        <button type="button" class="btn pnvis" id="noteVisBtn"></button>
       </div>
       <div class="worldbar"><span class="laylbl">Area</span><input id="worldW" type="number" min="4" max="300" step="1" aria-label="Larghezza dell'area di lavoro in metri"><span>×</span><input id="worldH" type="number" min="4" max="300" step="1" aria-label="Altezza dell'area di lavoro in metri"><span>m</span><button class="btn" id="worldFit" title="Adatta l'area a stanze ed elementi">Adatta</button><span class="laylbl" style="margin-left:8px">Zoom</span><button class="btn" id="zoomOut" aria-label="Riduci" title="Riduci (rotella del mouse)">−</button><button class="btn" id="zoomIn" aria-label="Ingrandisci" title="Ingrandisci (rotella del mouse)">+</button><button class="btn" id="zoomFit" title="Torna alla vista intera">Vista intera</button><button class="btn primary" id="alnBtn" aria-pressed="true" title="Allinea gli arredi tra loro mentre li trascini: bordi e centri si agganciano a quelli degli altri arredi (Alt = senza allineamento)">Allinea arredi</button></div>
       <div class="layers" id="layers"></div>
       <div class="stagebox"><svg id="stage" viewBox="0 0 1200 800" role="img" aria-label="Pianta della scena"></svg></div>
       <div class="chips" id="chips"></div>
       <div class="pnbar" id="noteBar"></div>
-      <p class="hint">Trascina gli elementi per spostarli. Il cerchio sul bordo dell'elemento selezionato ruota la direzione. Il cono azzurro mostra il campo visivo della camera (con la camera a piombo diventa il rettangolo ripreso). I livelli sopra la scena servono a non sovrapporre le cose: l'occhio nasconde un tipo di elemento, il lucchetto lo rende non selezionabile, il nome lo isola (gli altri restano sfumati e non si toccano). I cerchi numerati sono le tappe del percorso: premi una tappa e la camera si sposta lì, come un fotogramma chiave. Trascinala per spostare la tappa, usa il cerchio per ruotarla col mouse: tutto si salva nella tappa. «Partenza» torna alla posizione iniziale. Muri, porte e finestre: «Stanza» crea i quattro muri attorno alla scena; avvicinando una stanza a un'altra si aggancia e i due muri diventano uno solo (tieni Alt per spostarla senza aggancio), «Muro» ne aggiunge uno singolo, porte e finestre si agganciano al muro più vicino e lo bucano; in 3D si vedono con spessore, aperture e anta. Rotella del mouse: zoom; per spostare la vista tieni premuto Spazio (o il tasto centrale o destro) e trascina. Trascina sullo sfondo, o dentro una stanza, per selezionare più elementi con il rettangolo; Maiusc o Ctrl + clic aggiunge un elemento. Ctrl+C / Ctrl+V copiano e incollano la selezione, Ctrl+G la raggruppa.</p>
-      <p class="hint" style="margin-top:6px">Commenti: premi «Commento» e tocca la pianta. Su un elemento il commento resta legato a lui e lo segue; sul vuoto è un punto libero. Dal pannello scegli testo, posizione, colore e a cosa è collegato (un elemento o un'altra inquadratura).</p>
-      <p class="hint" style="margin-top:6px">Con il trackpad: scorri con due dita per spostare la vista, pizzica per ingrandire o ridurre. Con il mouse la rotella fa zoom.</p>
     </section>
 
     <div class="side">
@@ -1002,6 +1010,7 @@ body.in3d #acBtn,body.in3d #tmFab,body.in3d #thBtn,body.in3d #thPanel{display:no
         <h2 style="margin:0">Inquadratura</h2>
         <button class="btn" id="btnWalk" title="Cammina dentro la scena in 3D"><svg class="ico"><use href="#i-cube"/></svg>Entra 3D</button>
         <select id="camSel" aria-label="Camera di ripresa"></select>
+        <button class="btn" id="btnPip" type="button" aria-pressed="false" title="Anteprima flottante: resta visibile mentre scorri le impostazioni" aria-label="Anteprima flottante"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1"/></svg></button>
         <button class="btn" id="btnEngine" type="button" aria-pressed="false" title="Cambia il motore grafico: vettoriale (classico) o GPU (WebGL, più veloce e più realistico)">Motore: vettoriale</button>
       </div>
       <div class="pv" id="pv"></div>
@@ -9365,19 +9374,50 @@ function wallSnap(w,els){
   w.x=Math.round((w.x+best.dx)*1000)/1000;w.y=Math.round((w.y+best.dy)*1000)/1000;
   return true;
 }
-/* un muro appoggiato su arredi o persone li scosta nel punto libero più vicino (un arredo si sposta tutto intero; quelli fissati restano) */
-function wallPushOut(walls,els){
-  var seen={},n=0,sol=[];
+/* muri singoli: sono sempre fisici. Non compenetrano arredi e persone e non li spostano mai: è il muro che si ferma contro di loro.
+   Ciò che il muro già toccava prima del gesto (ig) non lo blocca, così può uscirne; excl = elementi che si muovono insieme al muro. */
+function wallSol(walls,els){
+  var sol=[];
   walls.forEach(function(w){wallSolids(w,els).forEach(function(q){var m=polyMid(q.poly);q.cx=m[0];q.cy=m[1];q.r=q.poly.reduce(function(r,p){return Math.max(r,Math.hypot(p[0]-m[0],p[1]-m[1]))},0);sol.push(q)})});
+  return sol;
+}
+function wallThings(walls,els,excl){
+  var sol=wallSol(walls,els),out={};
+  if(!sol.length)return out;
   els.forEach(function(e){
-    if(e.type==='subject'&&!e.glock){if(separateSubj(e,els,null))n++;return}
-    if(e.type!=='object'||seen[e.id]||objZ(e)+e.h<=0.1||!hitsBlockers(e,sol))return;
-    var grp=e.gid?els.filter(function(x){return x.gid===e.gid&&(x.type==='object'||x.type==='light')}):[e];
-    grp.forEach(function(x){seen[x.id]=1});
-    if(grp.some(function(x){return x.glock&&!x.garr}))return;
-    if(placeFree({els:els},grp))n++;
+    if(excl&&excl.indexOf(e.id)>=0)return;
+    if(e.type==='object'){
+      if(e.hang||objZ(e)+e.h<=0.1)return; /* tappeti e pedane non bloccano */
+      if(hitsBlockers(e,sol))out[e.id]=1;
+    }else if(e.type==='subject'){
+      var bz=bodyZ(e),bp=bodyPoly(e);
+      if(sol.some(function(q){return q.z0<bz[1]-0.005&&q.z1>bz[0]+0.005&&polysOverlap(bp,q.poly)}))out[e.id]=1;
+    }
   });
-  return n;
+  return out;
+}
+function wallTouch(walls,els,excl){return wallThings(walls,els,excl)}
+function wallHits(walls,els,ig,excl){var t=wallThings(walls,els,excl);for(var k in t)if(!(ig&&ig[k]))return true;return false}
+/* porta il muro in (tx,ty) a passi di 5 cm (prima x, poi y) e si ferma contro gli ostacoli, scivolando lungo di essi; d.wx,d.wy = ultimo punto libero */
+function wallSlide(w,els,d,tx,ty){
+  var gx=d.wx,gy=d.wy,n,i,s;
+  n=Math.max(1,Math.ceil(Math.abs(tx-gx)/0.05));s=(tx-gx)/n;
+  for(i=0;i<n;i++){w.x=gx+s;w.y=gy;if(wallHits([w],els,d.wIg))break;gx+=s}
+  n=Math.max(1,Math.ceil(Math.abs(ty-gy)/0.05));s=(ty-gy)/n;
+  for(i=0;i<n;i++){w.x=gx;w.y=gy+s;if(wallHits([w],els,d.wIg))break;gy+=s}
+  gx=Math.round(gx*1000)/1000;gy=Math.round(gy*1000)/1000;
+  w.x=gx;w.y=gy;d.wx=gx;d.wy=gy;
+}
+/* un muro appena creato che cade su arredi o persone cerca il punto libero più vicino (sposta lui, mai gli oggetti) */
+function wallFreeSpot(w,els){
+  if(!wallHits([w],els))return;
+  var Wd=WD(),x0=w.x,y0=w.y,r,k,a,ok=false;
+  for(r=0.25;r<=14&&!ok;r+=0.25)for(k=0;k<16;k++){
+    a=k*Math.PI/8;w.x=Math.round((x0+Math.cos(a)*r)*100)/100;w.y=Math.round((y0+Math.sin(a)*r)*100)/100;
+    if(w.x<Wd.x0||w.x>Wd.x1||w.y<Wd.y0||w.y>Wd.y1)continue;
+    if(!wallHits([w],els)){ok=true;break}
+  }
+  if(!ok){w.x=x0;w.y=y0}
 }
 /* quando si sposta o si ruota un muro, porte e finestre che ci stanno dentro lo seguono */
 function attachedTo(w,els){
@@ -9742,7 +9782,7 @@ function doorOpenModel(root,o){
 function gpuOpening(o,els){
   var T=THREE,R=gpuRes(),w=wallOf(o,els),th=w?w.th:0.12,ht=th/2,hw=o.w/2,z=openZ(o),z0=z[0],z1=w?Math.min(z[1],w.h):z[1],G=new T.Group();
   G.position.set(o.x,o.y,0);G.rotation.z=o.rot*Math.PI/180;
-  function bx(mat,cu,cv,cz,su,sv,sz,rz){var m=new T.Mesh(R.box,mat);m.scale.set(su,sv,sz);m.position.set(cu,cv,cz);if(rz)m.rotation.z=rz;G.add(m);return m}
+  function bx(mat,cu,cv,cz,su,sv,sz,rz){var m=new T.Mesh(R.box,mat);m.scale.set(su,sv,sz);m.position.set(cu,cv,cz);if(rz)m.rotation.z=rz;m.receiveShadow=true;m.castShadow=(mat!==R.glass);G.add(m);return m} /* luce F1: le parti dell'apertura ricevono l'ombra dei muri (senza, la luce da fuori le illuminava attraverso il muro); il vetro non la proietta, la luce passa come nella realtà */
   if(isPF(o)){
     /* portafinestra: modello GLB (telaio e due ante) portato alla larghezza e all'altezza del vano; la profondità non si tocca */
     var gm=glbGet(isSW(o)?'finestrascorrevole':'portafinestra');
@@ -11072,7 +11112,7 @@ function previewDL(p,cam0,hud,T,opt){
     for(gy=Math.ceil(WG.y0);gy<=WG.y1;gy++){seg3(PR,[WG.x0,gy,0],[WG.x1,gy,0],gs)}
     out.push({t:'M',g:gs,s:'#fff',so:0.08});
   }
-  var lab=!!(opt&&opt.labels),AM=(hud||lab)?arrMaps(els):null,rms=els.filter(function(e){return e.type==='room'});
+  var lab=!!(opt&&opt.labels),showNm=!hideNames,AM=(hud||lab)?arrMaps(els):null,rms=els.filter(function(e){return e.type==='room'});
   if(!useGpu)rms.forEach(function(r){
     var fs=polyPts(PR,[[r.x-r.w/2,r.y-r.d/2,0],[r.x+r.w/2,r.y-r.d/2,0],[r.x+r.w/2,r.y+r.d/2,0],[r.x-r.w/2,r.y+r.d/2,0]]);
     if(fs)out.push({t:'P',p:fs,f:'#fff',fo:0.07});
@@ -11101,7 +11141,7 @@ function previewDL(p,cam0,hud,T,opt){
     if(it.pr){flush();pmAdd(out,it.pr);return}
     var e=it.e;
     if(e.type!=='object')flush();
-    if(e.type==='light'||e.type==='camera'){pmAdd(out,markerPr(e,PR,lab,useGpu&&(e.type==='camera'?camMdlOk(e):lightMdlOk(e,els))));return}
+    if(e.type==='light'||e.type==='camera'){pmAdd(out,markerPr(e,PR,lab&&showNm,useGpu&&(e.type==='camera'?camMdlOk(e):lightMdlOk(e,els))));return}
     var L=useGpu?null:lightAt(p,e.x,e.y);
     if(e.type==='subject'){
       var zb=objZ(e),zs=zb>0?subjSupport(e,els):0,fp=PR.pt(e.x,e.y,zb),ch=PR.pt(e.x,e.y,zb+e.h*0.82),hd=PR.pt(e.x,e.y,zb+e.h*0.93);
@@ -11112,7 +11152,7 @@ function previewDL(p,cam0,hud,T,opt){
       else for(q=0;q<14;q++){an=q/14*2*Math.PI;s0=PR.pt(e.x+Math.cos(an)*0.38,e.y+Math.sin(an)*0.38,zs);sh.push(s0[0],s0[1])}
       if(!useGpu){out.push({t:'P',p:sh,f:'rgba(0,0,0,.35)'});
       _figEls=els;pmAdd(out,drawFig(e,cam,PR,L))}
-      if((hud||lab)&&hd[1]-r>16)out.push({t:'T',x:hd[0],y:hd[1]-r-6,s:e.name,anc:'middle',f:'#fff',fo:0.75,ff:'IBM Plex Mono,monospace',fs:11});
+      if((hud||lab)&&showNm&&hd[1]-r>16)out.push({t:'T',x:hd[0],y:hd[1]-r-6,s:e.name,anc:'middle',f:'#fff',fo:0.75,ff:'IBM Plex Mono,monospace',fs:11});
     }else{
       var tp=PR.pt(e.x,e.y,objZ(e)+e.h),md=PR.pt(e.x,e.y,objZ(e)+e.h/2);
       if(e.h*md[3]<2)return;
@@ -11123,7 +11163,7 @@ function previewDL(p,cam0,hud,T,opt){
       if(un!==runU)flush();
       if(ol.stable){run.push(ol);runU=un}else{flush();pmAdd(out,ol)}
       }
-      if((hud||lab)&&tp[1]>16&&tp[2]>0.3&&arrLabel(e,els,AM))flush(),out.push({t:'T',x:tp[0],y:tp[1]-6,s:arrName(e,els,AM),anc:'middle',f:'#fff',fo:0.6,ff:'IBM Plex Mono,monospace',fs:11});
+      if((hud||lab)&&showNm&&tp[1]>16&&tp[2]>0.3&&arrLabel(e,els,AM))flush(),out.push({t:'T',x:tp[0],y:tp[1]-6,s:arrName(e,els,AM),anc:'middle',f:'#fff',fo:0.6,ff:'IBM Plex Mono,monospace',fs:11});
     }
   });
   flush();
@@ -11730,7 +11770,16 @@ stage.addEventListener('pointermove',function(ev){
     if(!ev.altKey){var g90=Math.round(da/90)*90;if(Math.abs(da-g90)<=4)da=g90} /* scatta sui multipli di 90°; Alt = rotazione libera */
     if(da===drag.last)return;
     drag.last=da;drag.moved=true;
-    grpApply(drag.ids,drag.start,drag.pv,da);
+    var gws=drag.ids.map(function(id){return getEl(id)}).filter(function(w){return w&&w.type==='wall'&&!w.rid});
+    if(!gws.length)grpApply(drag.ids,drag.start,drag.pv,da);
+    else{
+      /* con muri singoli nella selezione la rotazione si ferma contro arredi e persone fuori dalla selezione */
+      var gel=cur().els;
+      if(drag.wIg==null){drag.wIg=wallTouch(gws,gel,drag.ids);drag.wda=0}
+      var gfr=drag.wda,gdf=((da-gfr+540)%360)-180,gnn=Math.max(1,Math.ceil(Math.abs(gdf)/2)),gst=gdf/gnn,gi,gok=gfr,gt;
+      for(gi=1;gi<=gnn;gi++){gt=gi===gnn?da:Math.round(gfr+gst*gi);grpApply(drag.ids,drag.start,drag.pv,gt);if(wallHits(gws,gel,drag.wIg,drag.ids))break;gok=gt}
+      grpApply(drag.ids,drag.start,drag.pv,gok);drag.wda=gok;
+    }
     refreshLive();saveSoon();return;
   }
   if(drag.mode==='mmove'){
@@ -11764,11 +11813,25 @@ stage.addEventListener('pointermove',function(ev){
       gcn=Math.max(1,Math.ceil(Math.abs(mdy-gcy)/0.05));gcs=(mdy-gcy)/gcn;
       for(gci=0;gci<gcn;gci++){gcPlace(gcx,gcy+gcs);if(gcHit())break;gcy+=gcs}
       drag.gcx=gcx;drag.gcy=gcy;gcPlace(gcx,gcy);
-    }else drag.ids.forEach(function(id){
-      var m=getEl(id),s0=drag.start[id];if(!m)return;
-      m.x=Math.round((s0.x+mdx)*100)/100;m.y=Math.round((s0.y+mdy)*100)/100;
-      if(m.stops)allStops(m).forEach(function(st,i){if(s0.stops[i]){st.x=Math.round((s0.stops[i].x+mdx)*100)/100;st.y=Math.round((s0.stops[i].y+mdy)*100)/100}});
-    });
+    }else{
+      var plAll=function(ax,ay){drag.ids.forEach(function(id){
+        var m=getEl(id),s0=drag.start[id];if(!m)return;
+        m.x=Math.round((s0.x+ax)*100)/100;m.y=Math.round((s0.y+ay)*100)/100;
+        if(m.stops)allStops(m).forEach(function(st,i){if(s0.stops[i]){st.x=Math.round((s0.stops[i].x+ax)*100)/100;st.y=Math.round((s0.stops[i].y+ay)*100)/100}});
+      })};
+      var mwl=drag.ids.map(function(id){return getEl(id)}).filter(function(w){return w&&w.type==='wall'&&!w.rid});
+      if(!mwl.length)plAll(mdx,mdy);
+      else{
+        /* con muri singoli nella selezione: il blocco si ferma contro arredi e persone (che non fanno parte della selezione) */
+        if(drag.wIg==null){drag.wIg=wallTouch(mwl,mels,drag.ids);drag.wax=0;drag.way=0}
+        var wax=drag.wax,way=drag.way,wn,wi2,ws;
+        wn=Math.max(1,Math.ceil(Math.abs(mdx-wax)/0.05));ws=(mdx-wax)/wn;
+        for(wi2=0;wi2<wn;wi2++){plAll(wax+ws,way);if(wallHits(mwl,mels,drag.wIg,drag.ids))break;wax+=ws}
+        wn=Math.max(1,Math.ceil(Math.abs(mdy-way)/0.05));ws=(mdy-way)/wn;
+        for(wi2=0;wi2<wn;wi2++){plAll(wax,way+ws);if(wallHits(mwl,mels,drag.wIg,drag.ids))break;way+=ws}
+        plAll(wax,way);drag.wax=wax;drag.way=way;
+      }
+    }
     Object.keys(drag.att).forEach(function(id){var wl=getEl(id);if(wl)carryApply(wl,drag.att[id],mels)});
     var bb=boundsEls(drag.ids.map(function(id){return getEl(id)}).filter(Boolean));growWorld(bb.x0,bb.y0,bb.x1,bb.y1);
     refreshLive();drawAln();saveSoon();return;
@@ -11778,7 +11841,11 @@ stage.addEventListener('pointermove',function(ev){
     var tg=drag.rm||e,Wd=WD(),nx0=Math.round((pt.x+drag.dx)*20)/20,ny0=Math.round((pt.y+drag.dy)*20)/20;
     if(tg.type!=='room'){nx0=clamp(nx0,Wd.x0,Wd.x1);ny0=clamp(ny0,Wd.y0,Wd.y1)}
     if(tg.type==='room'&&drag.j0==null)drag.j0=roomJoinCount(tg,cur().els);
-    tg.x=nx0;tg.y=ny0;drag.moved=true;
+    if(tg.type==='wall'&&!tg.rid){
+      if(drag.wIg==null){drag.wIg=wallTouch([tg],cur().els);drag.wx=tg.x;drag.wy=tg.y}
+      wallSlide(tg,cur().els,drag,nx0,ny0);
+    }else{tg.x=nx0;tg.y=ny0}
+    drag.moved=true;
     if(tg.type==='object'&&!tg.glock)alnApplyOne(tg,cur().els,ev);else alnG=[];
     if(tg.type==='object'&&!tg.glock){
       /* sale se finisce sopra un oggetto più grande, cade subito se resta senza appoggio, poi si scosta da ciò che urta */
@@ -11793,7 +11860,7 @@ stage.addEventListener('pointermove',function(ev){
       var zi1=$('[data-k="z"]');if(zi1)zi1.value=r1(objZ(tg));
     }
     if(tg.type==='room'){if(!ev.altKey)roomSnap(tg,cur().els);roomLayout(tg,cur().els);growRoom(tg)}
-    if(tg.type==='wall'&&!tg.rid&&!ev.altKey)wallSnap(tg,cur().els);
+    if(tg.type==='wall'&&!tg.rid&&!ev.altKey){var sx1=tg.x,sy1=tg.y;wallSnap(tg,cur().els);if(wallHits([tg],cur().els,drag.wIg)){tg.x=sx1;tg.y=sy1}}
     if(drag.att)carryApply(e,drag.att,cur().els);
     if(isOpening(e))snapOpening(e,cur().els);
   }else if(drag.mode==='rsz'){
@@ -11828,7 +11895,13 @@ stage.addEventListener('pointermove',function(ev){
       e.stops[stopIdx(e)].rot=ang;if(e.type==='subject')e.stops[stopIdx(e)].manual=true;
       var si2=$('[data-sf="rot"]');if(si2){si2.value=ang;var so2=si2.parentNode.querySelector('output');if(so2)so2.textContent=ang+'°'}
     }else{
-      e.rot=ang;
+      if(e.type==='wall'){
+        /* il muro ruota a passi di 2° e si ferma contro arredi e persone */
+        if(drag.wIg==null)drag.wIg=wallTouch([e],cur().els);
+        var wr0=e.rot,wdf=((ang-wr0+540)%360)-180,wnn=Math.max(1,Math.ceil(Math.abs(wdf)/2)),wss=wdf/wnn,wii,wok=wr0;
+        for(wii=1;wii<=wnn;wii++){e.rot=wii===wnn?ang:((Math.round((wr0+wss*wii)*100)/100)%360+360)%360;if(wallHits([e],cur().els,drag.wIg))break;wok=e.rot}
+        e.rot=wok;
+      }else e.rot=ang;
       /* oggetti: la rotazione a mano "scatta" sui multipli di 90° (entro 4°), per allinearli con precisione; Alt = rotazione libera */
       if(e.type==='object'&&!ev.altKey){var q90=Math.round(ang/90)*90;if(Math.abs(ang-q90)<=4)e.rot=((q90%360)+360)%360;if(alnOn){var ar=alnRot(e,cur().els,e.rot);if(ar!=null)e.rot=ar}}
       if(e.type==='wall'&&e.rid){e.rid='';e.side=''}
@@ -11863,9 +11936,8 @@ function endDrag(){
   if(d.mode==='mmove')syncRooms(cur().els);
   /* muri singoli appena spostati o ruotati: si agganciano (dopo la rotazione) e scostano ciò che hanno urtato */
   var mw=[];
-  if(d.mode==='rot'||(d.mode==='move'&&d.moved)){var we0=getEl();if(we0&&we0.type==='wall'&&!we0.rid){mw=[we0];if(d.mode==='rot'){var at0=attachedTo(we0,cur().els);if(wallSnap(we0,cur().els))carryApply(we0,at0,cur().els)}}}
+  if(d.mode==='rot'||(d.mode==='move'&&d.moved)){var we0=getEl();if(we0&&we0.type==='wall'&&!we0.rid){mw=[we0];if(d.mode==='rot'){var at0=attachedTo(we0,cur().els);var sx2=we0.x,sy2=we0.y;if(wallSnap(we0,cur().els)){if(wallHits([we0],cur().els,d.wIg)){we0.x=sx2;we0.y=sy2}else carryApply(we0,at0,cur().els)}}}}
   else if((d.mode==='mmove'&&d.moved)||(d.mode==='grot'&&d.moved))mw=(d.ids||selIds()).map(function(i){return getEl(i)}).filter(function(x){return x&&x.type==='wall'&&!x.rid});
-  if(mw.length&&wallPushOut(mw,cur().els))toast('Il muro ha scostato ciò che urtava');
   if(d.mode==='move'&&d.moved){var trm=d.rm||getEl();if(trm&&trm.type==='room'&&roomJoinCount(trm,cur().els)>(d.j0||0))toast('Stanza agganciata: un solo muro in comune')}
   /* poi la gravità: chi stava sopra l'oggetto spostato cade; anteprima, striscia e pianta si ridisegnano subito */
   if((d.mode==='move'&&d.moved)||d.mode==='mmove'||(d.mode==='grot'&&d.moved))settleAll(cur().els);
@@ -12255,7 +12327,7 @@ function updateNamesBtn(){
 $('#namesToggle').addEventListener('click',function(){
   hideNames=!hideNames;
   try{localStorage.setItem(NAMESK,hideNames?'1':'0')}catch(e){}
-  updateNamesBtn();renderStage();
+  updateNamesBtn();renderStage();renderPreview();try{if(wk&&wk.on)walkDraw()}catch(e){}
   toast(hideNames?'Nomi nascosti (camere, luci e soggetti restano)':'Nomi visibili');
 });
 updateNamesBtn();
@@ -12278,7 +12350,7 @@ var pvKey=null;
 function renderPreview(){
   var p=cur(),c=camOf(p);
   $('#pv').style.aspectRatio=String(ratio());
-  var pk=simOn()?null:(S.aspect+'|'+JSON.stringify(S.world)+'|'+sel+'|'+stopFocusFor+'|'+selStop+'|'+selStopFor+'|'+(curJson&&p===cur()?curJson:JSON.stringify(p)));
+  var pk=simOn()?null:(S.aspect+'|'+(hideNames?'n0':'n1')+'|'+JSON.stringify(S.world)+'|'+sel+'|'+stopFocusFor+'|'+selStop+'|'+selStopFor+'|'+(curJson&&p===cur()?curJson:JSON.stringify(p)));
   if(pk===null||pk!==pvKey||!$('#pv').firstChild){pvKey=pk;cvMount($('#pv'),previewDL(p,c,true,simOn()?sim.T:null))}
   var lights=p.els.filter(function(e){return e.type==='light'&&e.on!==false});
   var sp=[];
@@ -12356,7 +12428,9 @@ function renderStrip(){
 }
 $('#strip').addEventListener('click',function(ev){
   var b=ev.target.closest('[data-p]');if(!b)return;
-  S.cur=+b.dataset.p;sel=null;refreshAll();commit();
+  var tid=S.panels[+b.dataset.p]&&S.panels[+b.dataset.p].id,wasBase=!!S.panels[S.cur].base;
+  if(wasBase&&lkBaseCheck()){var jj=S.panels.map(function(q){return q.id}).indexOf(tid);S.cur=jj>=0?jj:0}else S.cur=+b.dataset.p;
+  sel=null;refreshAll();commit();
 });
 function newPanel(){return {id:uid(),title:'Nuova inquadratura',shot:'FI',dur:4,action:'',dialogue:'',cam:null,els:[]}}
 /* una nuova inquadratura parte dalla stessa pianta (stanze, muri, porte, finestre) di quella corrente */
@@ -12405,7 +12479,9 @@ function sceneOpen(id){
   S.cur=S.panels.indexOf(p);sel=null;refreshAll();commit();
 }
 $('#sceneTabs').addEventListener('click',function(ev){
-  var b=ev.target.closest('[data-sc]');if(b&&b.dataset.sc!==S.panels[S.cur].scn)sceneOpen(b.dataset.sc);
+  var b=ev.target.closest('[data-sc]');
+  if(b&&S.panels[S.cur].base&&b.dataset.sc!=='sc-base'&&lkBaseCheck()){sceneOpen(b.dataset.sc);return}
+  if(b&&b.dataset.sc!==S.panels[S.cur].scn)sceneOpen(b.dataset.sc);
 });
 /* nuova scena subito dopo quella aperta */
 function sceneNew(){
@@ -13135,15 +13211,15 @@ function notePanel(n){
 function renderNoteBar(){
   var b=$('#noteBar');if(!b||!S)return;
   var p=cur(),L=nl(p),h='<span class="laylbl">Commenti</span>';
-  h+='<button type="button" class="btn pnvis" id="noteVisBtn" aria-pressed="'+(!noteVis)+'" aria-label="'+(noteVis?'Nascondi':'Mostra')+' i commenti sulla pianta" title="'+(noteVis?'Nascondi':'Mostra')+' i commenti sulla pianta">'+icon(noteVis?'eye':'eyeoff')+'</button>';
+  var vb=$('#noteVisBtn');if(vb){var vl=(noteVis?'Nascondi':'Mostra')+' i commenti sulla pianta';vb.setAttribute('aria-pressed',String(!noteVis));vb.setAttribute('aria-label',vl);vb.title=vl;vb.innerHTML=icon(noteVis?'eye':'eyeoff')}
   if(!L.length)h+='<span class="empty">Nessuno: premi «Commento» e tocca la pianta dove vuoi metterlo.</span>';
   else L.forEach(function(n,i){
     h+='<button type="button" class="chip'+(n.done?' done':'')+'" data-nchip="'+n.id+'" aria-pressed="'+(n.id===nsel)+'"><span class="nb" style="background:'+(n.done?'var(--muted)':n.color)+';color:'+(n.done?'var(--surface)':noteInk(n.color))+'">'+(n.done?'✓':(i+1))+'</span><span class="ntx">'+esc(n.text.trim()||'(vuoto)')+'</span></button>';
   });
   b.innerHTML=h;
 }
+$('#noteVisBtn').addEventListener('click',function(){noteVis=!noteVis;try{localStorage.setItem(NKEY,noteVis?'1':'0')}catch(e){}renderStage();renderNoteBar()});
 $('#noteBar').addEventListener('click',function(ev){
-  if(ev.target.closest('#noteVisBtn')){noteVis=!noteVis;try{localStorage.setItem(NKEY,noteVis?'1':'0')}catch(e){}renderStage();renderNoteBar();return}
   var c=ev.target.closest('[data-nchip]');if(!c)return;
   nsel=nsel===c.dataset.nchip?null:c.dataset.nchip;sel=null;multi=[];
   if(nsel&&!noteVis){noteVis=true;try{localStorage.setItem(NKEY,'1')}catch(e){}}
@@ -13327,7 +13403,7 @@ document.addEventListener('click',function(ev){
   if(type==='object')o.name='Oggetto '+(n+1);
   if(type==='camera'){o.name='Camera '+String.fromCharCode(65+n%26);o.x=R.x0+2+(n%4)*0.6;o.y=R.y0+R.d/2}
   if(type==='light'){o.name='Luce '+(n+1);o.kelvin=t==='light-cold'?5600:3200;o.rot=180;o.x=R.x0+R.w-1.5;o.y=R.y0+1.5+(n%4)*1.2}
-  var e=mk(type,o);p.els.push(e);if(type==='camera'&&!p.cam)p.cam=e.id;
+  var e=mk(type,o);if(type==='wall')wallFreeSpot(e,p.els);p.els.push(e);if(type==='camera'&&!p.cam)p.cam=e.id;
   layers[LK(type)].vis=true;layers[LK(type)].lock=false;if(!keepRoom&&activeLayer&&activeLayer!==LK(type))activeLayer=LK(type);saveLayers();
   if(!keepRoom)sel=e.id;refreshAll();commit();
 });
@@ -13683,7 +13759,9 @@ insp.addEventListener('input',function(ev){
   if(t.dataset.n&&isNaN(v))return;
   if(k==='name'&&isArr(e)){var fm=cur().els.filter(function(x){return x.gid===e.gid})[0];if(fm)fm.name=v;renderChips();renderPreviewHead();refreshLive();saveSoon();return}
   var att=(e.type==='wall'&&k==='rot')?attachedTo(e,cur().els):null;
+  var wOld=e[k],wIg=(e.type==='wall'&&!e.rid)?wallTouch([e],cur().els):null;
   e[k]=v;
+  if(wIg&&['x','y','rot','len','th','h'].indexOf(k)>=0&&wallHits([e],cur().els,wIg)){e[k]=wOld;t.value=wOld;toast('Il muro non può passare attraverso arredi o persone');return}
   if(k==='tvp'&&e.type==='light')e.fxHz=TV_HZ[v]||1;
   if((e.type==='object'||e.type==='subject')&&k==='z')e.z=clamp(v,0,8);
   if(e.type==='object'&&k==='seat')e.seat=clamp(v,0,2);
@@ -13746,9 +13824,22 @@ insp.addEventListener('click',function(ev){
   if(a==='laybed'&&e.type==='subject'){var hb=layOnBed(e,p.els,'lie');if(!hb)toast('Nessun letto libero qui vicino')}
   if(a==='propbed'&&e.type==='subject'){var hb3=layOnBed(e,p.els,'prop');if(!hb3)toast('Nessun letto libero qui vicino')}
   if(a==='angle'){
-    if(v==='level')e.tilt=0;
-    if(v==='top'){e.tilt=-90;if(e.h<2.5)e.h=3.5}
-    if(v==='low'){e.tilt=25;if(e.h>0.8)e.h=0.3}
+    /* «A piombo» e «Dal basso» portano la camera a 3.5 m / 0.3 m: l'altezza di prima si ricorda in hLvl, così «Normale» la rimette
+       (solo se nel frattempo non l'hai corretta a mano). Progetti vecchi senza ricordo: una camera ancora a 3.5 / 0.3 torna a 1.5 */
+    if(v==='level'){
+      e.tilt=0;
+      if(e.hLvl!=null&&Math.abs(e.h-e.hAuto)<0.005)e.h=e.hLvl;
+      else if(e.hLvl==null&&(Math.abs(e.h-3.5)<0.005||Math.abs(e.h-0.3)<0.005))e.h=1.5;
+      delete e.hLvl;delete e.hAuto;
+    }
+    if(v==='top'){
+      e.tilt=-90;
+      if(e.h<2.5){if(e.hLvl==null)e.hLvl=e.h;e.h=3.5;e.hAuto=3.5}
+    }
+    if(v==='low'){
+      e.tilt=25;
+      if(e.h>0.8){if(e.hLvl==null)e.hLvl=e.h;e.h=0.3;e.hAuto=0.3}
+    }
   }
   if(a==='stop'){stopIdx(e);selStop=+v;stopFocusFor=e.id}
   if(a==='sstart')stopFocusFor=null;
@@ -14892,7 +14983,7 @@ window.__ciakDrawSb=function(){return {id:curId,view:view,shot:(S&&S.panels&&S.p
 function setTab(t){
   if(t!=='home'&&!S)t='home';
   var h=t==='home',b=t==='board',q=t==='seq',sh=t==='shot',ed=t==='ed';
-  if(h&&S&&curId){clearTimeout(saveTimer);save()}
+  if(h&&S&&curId){clearTimeout(saveTimer);save();lkBaseCheck()}
   view=t;sel=null;stopFocusFor=null;simReset();
   $('#viewHome').hidden=!h;$('.top').hidden=h;if(h)$('#dataPanel').hidden=true;
   $('#viewEditor').hidden=h||b||sh||ed;$('#viewBoard').hidden=h||!b;$('#viewShot').hidden=h||!sh;$('#viewEd').hidden=h||!ed;
@@ -15076,6 +15167,7 @@ function openProject(id,tab){
   if(!d){toast('Progetto non trovato');renderHome();return}
   S=d;curId=id;stageView=null;lastSaved=JSON.stringify(S);hist=[lastSaved];
   try{localStorage.setItem(LASTK,id)}catch(e){}
+  lkBaseCheck();
   syncHead();setTab(tab||'scena');
 }
 function newProject(){
@@ -15495,7 +15587,102 @@ var LK_ROOMS=[[/cucina/i,4.5,3.5],[/camera da letto|camerett|stanza da letto/i,4
 var LK_OBJ=[[/\btavol[oia]\b/i,'Tavolo',1.8,0.9,0.75],[/\bscrivania\b/i,'Scrivania',1.6,0.7,0.75],[/\bletto\b/i,'Letto',2,1.6,0.5],[/\bdivano\b/i,'Divano',2,0.9,0.8],[/\b(sedia|sedie|poltrona)\b/i,'Sedia',0.5,0.5,0.9],[/\b(bancone|banco)\b/i,'Bancone',2.4,0.7,1.05],[/\b(frigo|frigorifero)\b/i,'Frigorifero',0.7,0.7,1.8],[/\b(armadio|credenza|libreria)\b/i,'Mobile',1.4,0.5,1.8],[/\b(auto|macchina|furgone)\b/i,'Auto',4.2,1.8,1.4],[/\bpanchina\b/i,'Panchina',1.6,0.5,0.45],[/\balber[oi]\b/i,'Albero',0.8,0.8,4],[/\b(tv|televisore|televisione)\b/i,'Televisore',1.2,0.2,0.7],[/\bcomodino\b/i,'Comodino',0.5,0.4,0.55],[/\b(scaffale|mensola)\b/i,'Scaffale',1.2,0.35,1.8],[/\bcassettiera\b/i,'Cassettiera',1,0.5,0.9],[/\b(fornello|piano cottura)\b/i,'Fornello',0.8,0.6,0.9],[/\b(vasca|doccia)\b/i,'Vasca',1.7,0.75,0.55],[/\bpianoforte\b/i,'Pianoforte',1.5,0.6,1.2],[/\b(valigia|baule)\b/i,'Valigia',0.7,0.4,0.4],[/\btappeto\b/i,'Tappeto',2,1.4,0.02],[/\b(lavandino|lavabo)\b/i,'Lavandino',0.6,0.5,0.9]];
 var LK_SLOTS=[[0.3,-0.28],[0.3,0.28],[-0.3,-0.28],[-0.3,0.28],[0.38,0],[-0.38,0],[0,0.34],[0,-0.34],[0.15,0.34],[-0.15,-0.34],[0.15,-0.34],[-0.15,0.34]];
 /* versione della logica di generazione: se cambia, gli storyboard collegati si riallineano alla prossima apertura */
-var LK_VER=7;
+var LK_VER=8;
+/* ---------- pianta base ↔ sceneggiatura ----------
+   Se lo storyboard ha una «Pianta base», una scena della sceneggiatura viene generata nella stanza della pianta che ha lo stesso nome del luogo
+   («INT. BAGNO» → stanza «Bagno»). INT: la camera sta dentro la stanza. EXT: la camera sta fuori dalla porta della stanza e guarda verso l'interno.
+   Se nessuna stanza della pianta ha quel nome, la scena resta come prima (stanza generica creata dal luogo). */
+function lkIsStruct(e){return !!e&&(e.type==='room'||e.type==='wall'||e.type==='door'||e.type==='win')}
+function lkBaseSigOf(els){return lkHash(JSON.stringify(lkCanon(els.map(function(e){var c={};Object.keys(e).forEach(function(k){if(k!=='gid'&&k!=='glock')c[k]=e[k]});return c}))))}
+function lkBaseSig(d){
+  var b=null;((d&&d.panels)||[]).forEach(function(p){if(p&&p.base&&!b)b=p});
+  if(!b)return '';
+  return lkBaseSigOf((b.els||[]).filter(lkIsStruct))+'|'+lkBaseSigOf((b.els||[]).filter(function(e){return e.type==='object'}));
+}
+function lkPlan(d){
+  var b=null;(d.panels||[]).forEach(function(p){if(p&&p.base&&!b)b=p});
+  if(!b)return null;
+  var els=(b.els||[]).filter(lkIsStruct),rooms=els.filter(function(e){return e.type==='room'&&String(e.name||'').trim()});
+  if(!rooms.length)return null;
+  return {els:els,rooms:rooms,objs:(b.els||[]).filter(function(e){return e.type==='object'}),sig:lkBaseSigOf(els)};
+}
+function lkNorm(s){
+  var t=String(s||'').toLowerCase();
+  try{t=t.normalize('NFD').replace(/[̀-ͯ]/g,'')}catch(e){}
+  return t.replace(/['’`]/g,' ').replace(/[^a-z0-9 ]+/g,' ').replace(/\b(il|lo|la|le|gli|i|l|un|una|uno|del|dello|della|dei|degli|delle|di|da|a|al|alla|in)\b/g,' ').replace(/\s+/g,' ').trim();
+}
+/* la stanza della pianta che ha il nome del luogo: nome uguale; poi il luogo contiene tutte le parole del nome («CASA DI MARTA - CUCINA» → «Cucina»);
+   poi il nome della stanza è più preciso del luogo («BAGNO» → «Bagno padronale») */
+function lkPlanRoom(plan,loc){
+  if(!plan)return null;
+  var n=lkNorm(loc);if(!n)return null;
+  var lt=n.split(' '),best=null,bs=-1;
+  plan.rooms.forEach(function(r){
+    var rn=lkNorm(r.name);if(!rn)return;
+    var rt=rn.split(' '),sc=-1;
+    if(rn===n)sc=1000;
+    else if(rt.every(function(w){return lt.indexOf(w)>=0}))sc=500+rt.length;
+    else if(lt.every(function(w){return rt.indexOf(w)>=0}))sc=300-(rt.length-lt.length);
+    if(sc>bs){bs=sc;best=r}
+  });
+  return best;
+}
+/* copia di tutta la pianta (stanze, muri, porte, finestre) come elementi automatici della scena; room = la copia della stanza che serve */
+function lkPlanClone(plan,ro){
+  var map={},els=[],room=null;
+  plan.els.forEach(function(e){
+    var c=JSON.parse(JSON.stringify(e)),n=uid();
+    map[e.id]=n;c.id=n;lkAuto(c,'pb:'+e.id+':'+plan.sig);
+    if(e===ro)room=c;
+    els.push(c);
+  });
+  els.forEach(function(e){if(e.rid)e.rid=map[e.rid]||''});
+  cleanGroups(els);
+  return {els:els,room:room};
+}
+/* arredi della pianta base che stanno dentro la stanza: arrivano nella scena come oggetti automatici (si aggiornano finché non li tocchi) */
+function lkPlanObjs(plan,ro){
+  var out=[];
+  (plan.objs||[]).forEach(function(e){
+    if(Math.abs(e.x-ro.x)>ro.w/2||Math.abs(e.y-ro.y)>ro.d/2)return;
+    var c=JSON.parse(JSON.stringify(e));c.id=uid();
+    if(c.gid)c.gid='pb'+c.gid;
+    out.push(lkAuto(c,'pbo:'+e.id));
+  });
+  return out;
+}
+/* lato della stanza su cui sta una porta o una finestra: normale verso l'esterno (nx,ny) */
+function lkEdgeHit(room,e){
+  var dx=e.x-room.x,dy=e.y-room.y,hw=room.w/2,hd=room.d/2,t=0.35,best=null,ev=Math.abs(Math.abs(dx)-hw),eh=Math.abs(Math.abs(dy)-hd);
+  if(Math.abs(dy)<=hd+0.2&&ev<=t)best={d:ev,nx:dx<0?-1:1,ny:0};
+  if(Math.abs(dx)<=hw+0.2&&eh<=t&&(!best||eh<best.d))best={d:eh,nx:0,ny:dy<0?-1:1};
+  return best;
+}
+function lkPlanGeo(room,els,ext){
+  var doors=[],wins=[],cam=null;
+  els.forEach(function(e){
+    if(e.type!=='door'&&e.type!=='win')return;
+    var h=lkEdgeHit(room,e);if(!h)return;
+    var o={x:e.x,y:e.y,nx:h.nx,ny:h.ny,d:h.d};
+    if(e.type==='door')doors.push(o);else if(isPF(e)){o.pf=1;doors.push(o)}else wins.push(o);
+  });
+  doors.sort(function(a,b){return (a.pf?1:0)-(b.pf?1:0)||a.d-b.d});
+  if(ext){
+    /* fuori dalla porta, a 2,6 m (meno se lì davanti c'è una stanza stretta), rivolta verso la porta (cioè verso l'interno della stanza). Senza porta: davanti al lato sud della stanza */
+    var dr=doors[0]||{x:room.x,y:room.y+room.d/2,nx:0,ny:1},dist=2.6;
+    /* se davanti alla porta c'è un'altra stanza (corridoio…) la camera resta dentro quella, non oltre il suo muro in fondo */
+    var px=dr.x+dr.nx*0.3,py=dr.y+dr.ny*0.3;
+    els.forEach(function(r2){
+      if(r2.type!=='room'||r2===room||Math.abs(px-r2.x)>r2.w/2||Math.abs(py-r2.y)>r2.d/2)return;
+      var av=dr.nx>0?r2.x+r2.w/2-dr.x:dr.nx<0?dr.x-(r2.x-r2.w/2):dr.ny>0?r2.y+r2.d/2-dr.y:dr.y-(r2.y-r2.d/2);
+      dist=Math.max(0.8,Math.min(2.6,av-0.4));
+    });
+    var cx=r1(dr.x+dr.nx*dist),cy=r1(dr.y+dr.ny*dist);
+    cam={x:cx,y:cy,rot:doors[0]?lkFace(cx,cy,dr.x,dr.y):lkFace(cx,cy,room.x,room.y)};
+  }
+  return {door:doors[0]||null,win:wins[0]||null,cam:cam};
+}
+
 /* luce di giorno: calda (3200 K come il tasto «Calda»). Cambia solo questo valore per cambiare il tono di tutte le scene di giorno */
 var LK_DAY_K=3200,LK_DAY_I=85;
 var LK_PH={'sceneggiatura':1,'nuovo progetto':1,'nuova sceneggiatura':1};
@@ -15601,8 +15788,11 @@ function lkCamTag(g,c){
   else if(/fermo|fissa|treppiede|cavalletto/i.test(w))c.mode='static';
 }
 function lkWanted(sc,room,mkStruct,ctx){
-  var out=[],R=lkRoom(sc.loc,sc.ext);
-  if(mkStruct){
+  var out=[],R=lkRoom(sc.loc,sc.ext),PL=ctx&&ctx.plan||null;
+  if(mkStruct&&PL){
+    var pcl=lkPlanClone(PL.plan,PL.room);
+    pcl.els.forEach(function(e){out.push(e)});room=pcl.room;
+  }else if(mkStruct){
     var rm=lkAuto(mk('room',{name:lkTitle(sc.loc)||'Luogo',x:6,y:4,w:R[0],d:R[1],h:R[2]}),'room:'+sc.loc+(sc.ext?'|e':''));
     out.push(rm);room=rm;
     if(!sc.ext){
@@ -15617,11 +15807,14 @@ function lkWanted(sc,room,mkStruct,ctx){
   }
   if(!room)return {els:out,room:null};
   var rx=room.x,ry=room.y,rw=room.w,rd=room.d,hasWin=!sc.ext;
+  var PG=PL?lkPlanGeo(room,mkStruct?out:((ctx&&ctx.els)||[]),sc.ext):null,PCAM=PG&&PG.cam;
+  var pobj=PL?lkPlanObjs(PL.plan,PL.room):[];
+  pobj.forEach(function(e){out.push(e)});
   var txt=sc.loc+' '+sc.txt,slot=0,n=sc.cast.length;
   var st=lkStates(sc),sm=st.map;
   var atT=sc.cast.filter(function(nm){return sm[nm]==='seat'||sm[nm]==='around'});
   /* tavolo: quello già nello storyboard (messo a mano) oppure, se qualcuno è a tavola, uno nuovo al centro della stanza lungo quanto serve */
-  var tbl=ctx&&ctx.table||null,autoT=null,T=null;
+  var tbl=ctx&&ctx.table||pobj.filter(function(o){return /\btavol[oia]\b/i.test(o.name)})[0]||null,autoT=null,T=null;
   if(tbl){
     /* le dimensioni di un oggetto stanno in parts[0]; con la rotazione a 90° larghezza e profondità si scambiano */
     var p0=(tbl.parts&&tbl.parts[0])||{w:1.8,d:0.9,rot:0},sw=Math.abs(Math.sin(((tbl.rot||0)+(p0.rot||0))*Math.PI/180))>0.7;
@@ -15634,6 +15827,7 @@ function lkWanted(sc,room,mkStruct,ctx){
   /* oggetti citati nell'azione o nel luogo */
   LK_OBJ.forEach(function(o){
     if(!o[0].test(txt+' '+(sc.tags||[]).filter(function(g){return g.k==='obj'}).map(function(g){return g.w}).join(' ')))return;
+    if(pobj.some(function(q){return o[0].test(q.name)}))return;   /* c'è già nella pianta base */
     if(o[1]==='Tavolo'){if(autoT)out.push(autoT);if(autoT||tbl)return}
     if(slot>=LK_SLOTS.length)return;
     if(o[1]==='Auto'&&!sc.ext&&!/auto|macchina|furgone|taxi/i.test(sc.loc))return;
@@ -15656,6 +15850,7 @@ function lkWanted(sc,room,mkStruct,ctx){
   var doors=hasWin?sc.cast.filter(function(nm){return !place[nm]&&sm[nm]==='door'}):[];
   doors.forEach(function(nm,j){
     var x=cx(rx-rw/4+0.7+j*0.6),y=cy(ry+rd/2-0.8);
+    if(PG&&PG.door){x=cx(PG.door.x-PG.door.nx*0.8-PG.door.ny*j*0.6);y=cy(PG.door.y-PG.door.ny*0.8+PG.door.nx*j*0.6)}
     place[nm]={x:x,y:y,rot:lkFace(x,y,rx,ry),seated:false};
   });
   var free=sc.cast.filter(function(nm){return !place[nm]});
@@ -15671,7 +15866,8 @@ function lkWanted(sc,room,mkStruct,ctx){
   var fx=T?Math.min(rx+rw*0.34,rx+hx):rx+rw*0.22;
   free.forEach(function(nm,i){
     var yy=ry+(i-(free.length-1)/2)*1.1,lim=Math.max(0,rd/2-0.6);
-    place[nm]={x:fx,y:ry+clamp(yy-ry,-lim,lim),rot:180,seated:sm[nm]==='seat'};
+    var py=ry+clamp(yy-ry,-lim,lim);
+    place[nm]={x:fx,y:py,rot:PCAM?lkFace(fx,py,PCAM.x,PCAM.y):180,seated:sm[nm]==='seat'};
   });
   sc.cast.forEach(function(nm){
     var p=place[nm],seated=!!p.seated;
@@ -15679,20 +15875,21 @@ function lkWanted(sc,room,mkStruct,ctx){
     out.push(lkAuto(mk('subject',{sex:fem?'f':'m',hair:fem?'long':'short',name:lkTitle(nm),x:r1(p.x),y:r1(p.y),rot:p.rot,h:seated?1.25:1.7,pose:seated?'seduto':(sm[nm]==='door'?'in piedi sulla porta':'')}),'sub:'+nm));
   });
   /* luci in base al momento della giornata: di giorno calde. Ogni luce naturale porta il suo «tod» per la scaletta */
-  var m=sc.mode,L2=[];
+  var m=sc.mode,L2=[],wrot=90;
   if(sc.ext){
     if(m==='night')L2.push({name:'Luna',kelvin:8500,intensity:25,spread:360,role:'natural',kind:'led',x:rx,y:ry-rd/2+1,rot:90,tod:'night'});
     else if(m==='dawn')L2.push({name:'Sole basso',kelvin:3800,intensity:70,spread:360,role:'natural',kind:'led',x:rx,y:ry-rd/2+1,rot:90,tod:'dawn'});
     else L2.push({name:'Sole',kelvin:LK_DAY_K,intensity:100,spread:360,role:'natural',kind:'led',x:rx,y:ry-rd/2+1,rot:90,tod:'day'});
   }else{
     var wx=rx+rw/5,wy=ry-rd/2+0.4;
+    if(PG&&PG.win){wx=r1(PG.win.x-PG.win.nx*0.4);wy=r1(PG.win.y-PG.win.ny*0.4);wrot=lkFace(0,0,-PG.win.nx,-PG.win.ny)}
     if(m==='night'){
-      L2.push({name:'Luna dalla finestra',kelvin:8500,intensity:22,spread:90,role:'natural',kind:'window',x:wx,y:wy,rot:90,tod:'night'});
+      L2.push({name:'Luna dalla finestra',kelvin:8500,intensity:22,spread:90,role:'natural',kind:'window',x:wx,y:wy,rot:wrot,tod:'night'});
       L2.push({name:'Lampada',kelvin:2700,intensity:65,spread:140,role:'practical',kind:'bulb',x:rx,y:ry,rot:0});
     }else if(m==='dawn'){
-      L2.push({name:'Finestra (alba)',kelvin:3800,intensity:60,spread:90,role:'natural',kind:'window',x:wx,y:wy,rot:90,tod:'dawn'});
+      L2.push({name:'Finestra (alba)',kelvin:3800,intensity:60,spread:90,role:'natural',kind:'window',x:wx,y:wy,rot:wrot,tod:'dawn'});
     }else{
-      L2.push({name:'Finestra (giorno)',kelvin:LK_DAY_K,intensity:LK_DAY_I,spread:90,role:'natural',kind:'window',x:wx,y:wy,rot:90,tod:'day'});
+      L2.push({name:'Finestra (giorno)',kelvin:LK_DAY_K,intensity:LK_DAY_I,spread:90,role:'natural',kind:'window',x:wx,y:wy,rot:wrot,tod:'day'});
     }
   }
   /* se il testo chiede un tono («luce calda», «luce fredda») vince su quello del momento della giornata */
@@ -15709,6 +15906,8 @@ function lkWanted(sc,room,mkStruct,ctx){
   });
   L2.forEach(function(l,i){l.x=r1(l.x);l.y=r1(l.y);out.push(lkAuto(mk('light',l),'lt:'+m+':'+i))});
   var cam={name:'Camera A',x:r1(rx-rw/2+0.5),y:r1(ry),rot:0,lens:35,mode:'static',h:1.5};
+  /* pianta base: dentro la stanza (INT) oppure fuori dalla porta (EXT) */
+  if(PG){if(PCAM){cam.x=PCAM.x;cam.y=PCAM.y;cam.rot=PCAM.rot}else cam.x=r1(rx-rw/2+Math.min(0.5,rw*0.2))}
   (sc.tags||[]).forEach(function(g){if(g.k==='cam'||g.k==='mov')lkCamTag(g,cam)});
   out.push(lkAuto(mk('camera',cam),'cam'));
   return {els:out,room:room};
@@ -15717,7 +15916,7 @@ function lkMerge(d,model,old){
   var by={},oldPanels=d.panels.slice(),seen=Array.isArray(d.seen)?d.seen:[],ids={};
   model.scenes.forEach(function(s){ids[s.id]=1});
   oldPanels.forEach(function(p){if(p.src)by[p.src]=p});
-  var built={};
+  var built={},PB=lkPlan(d);
   model.scenes.forEach(function(sc){
     var p=by[sc.id],forceNew=false;
     /* lo stesso blocco ha cambiato ruolo (da inizio di un momento a intestazione di scena nuova, o viceversa):
@@ -15742,11 +15941,15 @@ function lkMerge(d,model,old){
       if(s1===e.a0||lkSigOld(e)===e.a0){e.a0=s1;return} /* intatto (anche se salvato con la firma vecchia) */
       delete e.auto;delete e.a0;delete e.ckey;
     });
-    var room=p.els.filter(function(e){return e.type==='room'})[0]||null;
-    var wantStruct=!room||(room.auto&&room.ckey!==('room:'+sc.loc+(sc.ext?'|e':'')));
+    var pr=PB?lkPlanRoom(PB,sc.loc):null,expKey=pr?('pb:'+pr.id+':'+PB.sig):('room:'+sc.loc+(sc.ext?'|e':'')),rooms0=p.els.filter(function(e){return e.type==='room'}),room=null;
+    if(pr)room=rooms0.filter(function(e){return e.ckey===expKey})[0]||rooms0.filter(function(e){return lkNorm(e.name)===lkNorm(pr.name)})[0]||null;
+    if(!room)room=rooms0[0]||null;
+    var wantStruct=!room||(room.auto&&room.ckey!==expKey);
+    /* una pianta modificata a mano in questa scheda (muro spostato, porta aggiunta…) resta com'è: non la rigenero sopra le modifiche */
+    if(wantStruct&&room&&(pr||String(room.ckey||'').indexOf('pb:')===0)&&p.els.some(function(e){return lkIsStruct(e)&&!e.auto}))wantStruct=false;
     if(wantStruct){p.els=p.els.filter(function(e){return !(e.auto&&(e.type==='room'||e.type==='wall'||e.type==='door'||e.type==='win'))});room=null}
     var tbl0=p.els.filter(function(e){return e.type==='object'&&/tavol/i.test(e.name)&&!e.auto})[0]||null;
-    var W=lkWanted(sc,room,wantStruct,{table:tbl0}),keys={};
+    var W=lkWanted(sc,room,wantStruct,{table:tbl0,plan:pr?{plan:PB,room:pr}:null,els:p.els}),keys={};
     W.els.forEach(function(e){keys[e.ckey]=e});
     /* via gli automatici non più voluti (altro momento della giornata, personaggio tolto, oggetto non più citato) */
     p.els=p.els.filter(function(e){return !(e.auto&&e.type!=='room'&&e.type!=='wall'&&e.type!=='door'&&e.type!=='win'&&!keys[e.ckey])});
@@ -15765,6 +15968,7 @@ function lkMerge(d,model,old){
       p.els.push(e);
     });
     if(W.room&&wantStruct)growRoom(W.room);
+    if(pr){W.els.forEach(function(e){if(wantStruct&&e.type==='room')growRoom(e);if(e.type==='camera')growWorld(e.x-1,e.y-1,e.x+1,e.y+1)})}
     p.els=normEls(p.els);
     p.els.forEach(function(e){if(e.auto&&!e.a0)e.a0=lkSig(e)});
     if(!p.els.some(function(e){return e.id===p.cam})){var c=p.els.filter(function(e){return e.type==='camera'})[0];p.cam=c?c.id:null}
@@ -15823,8 +16027,11 @@ function lkOffGet(){try{var o=JSON.parse(localStorage.getItem(LKOFF)||'{}');retu
 function lkOffSet(sid,on){var o=lkOffGet();if(on)o[sid]=1;else delete o[sid];try{localStorage.setItem(LKOFF,JSON.stringify(o))}catch(e){}}
 function lkSync(sid,model){
   if(MOB||!sid||!model)return;
-  var sig=lkHash(LK_VER+JSON.stringify(model)),idx=readIndex(),m=idx.filter(function(x){return x.link===sid})[0];
+  var idx=readIndex(),m=idx.filter(function(x){return x.link===sid})[0],bs='';
   if(!m&&lkOffGet()[sid])return;
+  /* se la pianta base dello storyboard cambia, le scene collegate vanno rigenerate: la firma la include */
+  if(m){try{if(curId===m.id&&S)bs=lkBaseSig(S);else{var raw0=localStorage.getItem(PK(m.id));if(raw0)bs=lkBaseSig(JSON.parse(raw0))}}catch(e){}}
+  var sig=lkHash(LK_VER+JSON.stringify(model)+'|'+bs);
   if(m&&m.sig===sig&&(function(){try{return localStorage.getItem(PK(m.id))}catch(e){return null}})())return;
   var d=null;
   if(m){
@@ -15853,9 +16060,20 @@ function lkSync(sid,model){
     try{localStorage.setItem(PK(id),after)}catch(e){toast('Memoria del browser piena: storyboard collegato non aggiornato');return}
     m.updated=Date.now();
   }
-  m.title=d.title||'';m.n=d.panels.length;m.sig=sig;if(isNew||follow)m.at=d.title||'';
+  m.title=d.title||'';m.n=d.panels.length;m.sig=sig;m.bs=bs;if(isNew||follow)m.at=d.title||'';
   writeIndex(idx);
   if(curId===id){S=d;lastSaved=after;hist=[after];try{syncHead()}catch(e){}}
+}
+/* dopo aver modificato la pianta base: le scene collegate alla sceneggiatura si rigenerano sulla pianta nuova */
+function lkBaseCheck(){
+  try{
+    if(MOB||!S||!curId||!window.__ciakSw||!window.__ciakSw.resync)return false;
+    var m=readIndex().filter(function(x){return x.id===curId})[0];
+    if(!m||!m.link||lkBaseSig(S)===(m.bs||''))return false;
+    clearTimeout(saveTimer);save();
+    window.__ciakSw.resync();
+    return true;
+  }catch(e){console.error('Ciak: pianta base',e);return false}
 }
 function lkUnlink(sid){lkOffSet(sid,false);var idx=readIndex(),c=false;idx.forEach(function(m){if(m.link===sid){delete m.link;delete m.sig;delete m.at;c=true}});if(c)writeIndex(idx)}
 
@@ -15974,6 +16192,206 @@ window.__ciakSb={
   get:function(){if(!S||!curId||view==='home')return null;clearTimeout(saveTimer);save();var o=S,c=covGet(curId);if(c){o=Object.assign({},S);o.cover=c}return {title:S.title,json:JSON.stringify(o)}},
   add:function(o){var d=norm(o);if(!d)return false;var i=addProject(d);if(i){openProject(i);return true}return false}
 };
+/* ---------- simulazione fisica con Rapier (pulsante «Simula fisica») ----------
+   Il motore si scarica solo al primo click. Parte dalle posizioni attuali: oggetti liberi, muri, soggetti e oggetti appesi sono la scena.
+   Si muovono solo gli oggetti non appesi, non di gruppo e che non si compenetrano già con altro. Se ti piace il risultato lo mantieni, altrimenti annulli. */
+var RAPIER_URLS=['https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/+esm','https://esm.sh/@dimforge/rapier3d-compat@0.14.0'];
+var rpLoad=null;
+function loadRapier(){
+  if(window.__ciakRapier)return Promise.resolve(window.__ciakRapier);
+  if(rpLoad)return rpLoad;
+  var i=0,last=null;
+  function next(){
+    if(i>=RAPIER_URLS.length)return Promise.reject(last||new Error('Rapier non raggiungibile'));
+    var u=RAPIER_URLS[i++];
+    return import(u).then(function(m){var R=m.default||m;return Promise.resolve(R.init()).then(function(){return R})}).catch(function(e){last=e;return next()});
+  }
+  rpLoad=next();
+  rpLoad.catch(function(){rpLoad=null});
+  return rpLoad;
+}
+var PHYS={on:false};
+function pxConvex(P){
+  var n=P.length,s=0,i;
+  for(i=0;i<n;i++){
+    var a=P[i],b=P[(i+1)%n],c=P[(i+2)%n],cr=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);
+    if(Math.abs(cr)<1e-9)continue;
+    var sg=cr>0?1:-1;if(s&&sg!==s)return false;s=sg;
+  }
+  return true;
+}
+function pxInTri(p,a,b,c){
+  function s(p1,p2,p3){return (p1[0]-p3[0])*(p2[1]-p3[1])-(p2[0]-p3[0])*(p1[1]-p3[1])}
+  var d1=s(p,a,b),d2=s(p,b,c),d3=s(p,c,a);
+  return !(((d1<0)||(d2<0)||(d3<0))&&((d1>0)||(d2>0)||(d3>0)));
+}
+/* poligono qualsiasi -> pezzi convessi (triangoli per ear clipping; se resta un residuo, il suo involucro convesso) */
+function pxPieces(P){
+  if(pxConvex(P))return [P];
+  var V=P.slice(),ar=0,i,n,T=[],guard=0;
+  for(i=0;i<V.length;i++){var a0=V[i],b0=V[(i+1)%V.length];ar+=a0[0]*b0[1]-b0[0]*a0[1]}
+  if(ar<0)V.reverse();
+  while(V.length>3&&guard++<600){
+    n=V.length;var cut=false;
+    for(i=0;i<n;i++){
+      var a=V[(i+n-1)%n],b=V[i],c=V[(i+1)%n],cr=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+      if(cr<=1e-9)continue;
+      var ok=true,j;
+      for(j=0;j<n;j++){var q=V[j];if(q===a||q===b||q===c)continue;if(pxInTri(q,a,b,c)){ok=false;break}}
+      if(!ok)continue;
+      T.push([a,b,c]);V.splice(i,1);cut=true;break;
+    }
+    if(!cut){T.push(hullOf(V));return T}
+  }
+  if(V.length===3)T.push(V);
+  return T;
+}
+/* convessi di un solido (poligono + quota z0..z1) nel riferimento (ox,oz,oy): rapier usa x, su, y */
+function pxColliders(R,world,body,poly,z0,z1,ox,oy,oz,dens){
+  pxPieces(poly).forEach(function(pc){
+    if(pc.length<3)return;
+    var f=new Float32Array(pc.length*6),k=0;
+    pc.forEach(function(q){f[k++]=q[0]-ox;f[k++]=z0-oz;f[k++]=q[1]-oy;f[k++]=q[0]-ox;f[k++]=z1-oz;f[k++]=q[1]-oy});
+    var cd=R.ColliderDesc.convexHull(f);
+    if(!cd)return;
+    cd.setFriction(0.8).setRestitution(0.05);
+    if(dens)cd.setDensity(dens);
+    world.createCollider(cd,body);
+  });
+}
+function pxQrot(q,x,y,z){
+  var qx=q.x,qy=q.y,qz=q.z,qw=q.w,
+    ix=qw*x+qy*z-qz*y,iy=qw*y+qz*x-qx*z,iz=qw*z+qx*y-qy*x,iw=-qx*x-qy*y-qz*z;
+  return [ix*qw+iw*-qx+iy*-qz-iz*-qy,iy*qw+iw*-qy+iz*-qx-ix*-qz,iz*qw+iw*-qz+ix*-qy-iy*-qx];
+}
+/* un parallelepipedo semplice può ribaltarsi: l'orientamento finale si salva scambiando le misure. Gli altri oggetti (forme composte, modelli 3D) restano dritti */
+function pxToppable(e){
+  var p=e.parts&&e.parts.length===1?e.parts[0]:null;
+  return !!p&&p.shape==='box'&&!(p.rot)&&!e.hk&&!e.model&&e.h>0.05;
+}
+function pxBuild(R,els){
+  var world=new R.World({x:0,y:-9.81,z:0}),items=[],recs=[],fixedSet=new Set(),nFixed=0;
+  world.timestep=1/60;
+  var fb=world.createRigidBody(R.RigidBodyDesc.fixed());
+  world.createCollider(R.ColliderDesc.cuboid(500,0.5,500).setTranslation(0,-0.5,0).setFriction(0.8),fb);
+  els.forEach(function(e){
+    if(e.type==='object'){var z=objZ(e);objWorld(e).forEach(function(P){items.push({e:e,poly:P,z0:z,z1:z+e.h})})}
+    else if(e.type==='wall')wallSolids(e,els).forEach(function(s){s.e=e;items.push(s)});
+    else if(e.type==='subject'){var bz=bodyZ(e);items.push({e:e,poly:bodyPoly(e),z0:bz[0],z1:bz[1]})}
+  });
+  function free(e){return e.type==='object'&&!e.hang&&!e.gid&&e.h>0}
+  items.forEach(function(a){
+    if(!free(a.e)||fixedSet.has(a.e))return;
+    items.some(function(o){
+      if(o.e===a.e)return false;
+      if(a.z0<o.z1-0.02&&o.z0<a.z1-0.02&&polysOverlap(a.poly,o.poly)){fixedSet.add(a.e);return true}
+      return false;
+    });
+  });
+  els.forEach(function(e){
+    if(e.type==='object'&&!free(e)||e.type==='object'&&fixedSet.has(e)){
+      if(e.type==='object'&&free(e))nFixed++;
+      var z=objZ(e),loc=objLocal(e),a=-e.rot*Math.PI/180,
+        rb=world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(e.x,z,e.y).setRotation({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)}));
+      loc.forEach(function(P){pxColliders(R,world,rb,P,z,z+e.h,0,0,z,0)});
+    }else if(e.type==='wall'){
+      wallSolids(e,els).forEach(function(s){pxColliders(R,world,fb,s.poly,s.z0,s.z1,0,0,0,0)});
+    }else if(e.type==='subject'){
+      var bz=bodyZ(e);pxColliders(R,world,fb,bodyPoly(e),bz[0],bz[1],0,0,0,0);
+    }else if(free(e)){
+      var z0=objZ(e),ang=-e.rot*Math.PI/180,top=pxToppable(e),
+        d=R.RigidBodyDesc.dynamic().setTranslation(e.x,z0,e.y).setRotation({x:0,y:Math.sin(ang/2),z:0,w:Math.cos(ang/2)})
+          .setLinearDamping(0.6).setAngularDamping(1.5).setCcdEnabled(true).setCanSleep(true);
+      if(!top)d.enabledRotations(false,true,false);
+      var body=world.createRigidBody(d);
+      objLocal(e).forEach(function(P){pxColliders(R,world,body,P,z0,z0+e.h,0,0,z0,250)});
+      recs.push({e:e,body:body,top:top,o:{x:e.x,y:e.y,z:z0,rot:e.rot}});
+    }
+  });
+  return {world:world,recs:recs,nFixed:nFixed};
+}
+/* scrive su ogni oggetto la posa corrente del corpo; final=true salva anche il ribaltamento (nuove misure) */
+function pxWrite(rec,final){
+  var e=rec.e,t=rec.body.translation(),q=rec.body.rotation(),a0=pxQrot(q,1,0,0),a1=pxQrot(q,0,1,0),
+    yaw=Math.atan2(a0[2],a0[0])*180/Math.PI;
+  function R2(v){return Math.round(v*100)/100}
+  if(final&&rec.top&&a1[1]<0.985){
+    var p=e.parts[0],dims=[p.w,e.h,p.d],ax=[a0,a1,pxQrot(q,0,0,1)],k=0,i;
+    for(i=1;i<3;i++)if(Math.abs(ax[i][1])>Math.abs(ax[k][1]))k=i;
+    if(Math.abs(ax[k][1])>=0.9){
+      var oth=[0,1,2].filter(function(n){return n!==k}),A=oth[0],B=oth[1],
+        c=pxQrot(q,p.ox||0,e.h/2,p.oy||0),cx=t.x+c[0],cy=t.z+c[2],cz=t.y+c[1],nh=dims[k];
+      e.parts[0]=Object.assign({},p,{w:R2(dims[A]),d:R2(dims[B]),ox:0,oy:0,rot:0});
+      e.h=R2(nh);e.x=R2(cx);e.y=R2(cy);e.z=Math.max(0,R2(cz-nh/2));
+      e.rot=Math.round(((Math.atan2(ax[A][2],ax[A][0])*180/Math.PI)%360+360)%360*10)/10;
+      return;
+    }
+  }
+  e.x=R2(t.x);e.y=R2(t.z);e.z=Math.max(0,R2(t.y));
+  e.rot=Math.round(((yaw%360)+360)%360*10)/10;
+}
+function physBar(msg,done){
+  var b=$('#physBar');
+  if(!b){
+    var st=document.createElement('style');
+    st.textContent='#physBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;display:none;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#1d2230;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px system-ui,sans-serif}#physBar.on{display:flex}#physBar button{font:inherit;padding:6px 12px;border-radius:8px;border:0;cursor:pointer}#physBar .ok{background:#3ecf8e;color:#08210f}#physBar .no{background:#3a4156;color:#fff}body.phys-on .stagebox{pointer-events:none}';
+    document.head.appendChild(st);
+    b=document.createElement('div');b.id='physBar';b.setAttribute('role','status');
+    b.innerHTML='<span id="physMsg"></span><button class="ok" id="physKeep" type="button">Mantieni</button><button class="no" id="physUndo" type="button">Annulla</button>';
+    document.body.appendChild(b);
+    $('#physKeep').addEventListener('click',function(){physEnd(true)});
+    $('#physUndo').addEventListener('click',function(){physEnd(false)});
+  }
+  $('#physMsg').textContent=msg;
+  b.classList.add('on');
+}
+function physEnd(keep){
+  if(!PHYS.on)return;
+  var P=PHYS,p=cur(),moved=0;
+  cancelAnimationFrame(P.raf);PHYS={on:false};
+  document.body.classList.remove('phys-on');
+  $('#physBar').classList.remove('on');
+  if(keep){
+    P.recs.forEach(function(r){pxWrite(r,true)});
+    P.recs.forEach(function(r){if(Math.hypot(r.e.x-r.o.x,r.e.y-r.o.y)>0.02||Math.abs(r.e.z-r.o.z)>0.02||Math.abs(r.e.rot-r.o.rot)>2)moved++});
+    settleAll(p.els);refreshAll();commit();
+    toast(moved?('Fisica applicata: '+moved+(moved===1?' oggetto spostato':' oggetti spostati')):'Nessun oggetto si è mosso');
+  }else{
+    var arr=JSON.parse(P.snap);p.els.length=0;arr.forEach(function(x){p.els.push(x)});
+    refreshAll();toast('Simulazione annullata');
+  }
+  try{P.world.free()}catch(e){}
+}
+function physStart(R){
+  var p=cur(),B=pxBuild(R,p.els);
+  if(!B.recs.length){try{B.world.free()}catch(e){}toast('Nessun oggetto libero da simulare');return}
+  PHYS={on:true,world:B.world,recs:B.recs,snap:JSON.stringify(p.els),t:0,raf:0};
+  document.body.classList.add('phys-on');
+  physBar('Simulo la fisica'+(B.nFixed?' ('+B.nFixed+' già incastrati restano fermi)':'')+'…');
+  function frame(){
+    var P=PHYS;if(!P.on)return;
+    var k,asleep=true;
+    for(k=0;k<2;k++){P.world.step();P.t+=1/60}
+    P.recs.forEach(function(r){pxWrite(r,false);if(!r.body.isSleeping())asleep=false});
+    renderStage();
+    if(asleep||P.t>8){physBar('Fisica terminata: tieni le posizioni?');return}
+    P.raf=requestAnimationFrame(frame);
+  }
+  PHYS.raf=requestAnimationFrame(frame);
+}
+(function(){
+  var b=$('#physSim');if(!b)return;
+  if(MOB){b.hidden=true;return}
+  b.addEventListener('click',function(){
+    if(PHYS.on||PHYS.loading)return;
+    if(view!=='scena'||!S||!cur()||!cur().els){toast('Apri una scena della storyboard');return}
+    PHYS.loading=true;toast('Carico il motore fisico…');
+    loadRapier().then(function(R){PHYS={on:false};physStart(R)}).catch(function(err){
+      PHYS={on:false};console.error(err);toast('Motore fisico non raggiungibile: serve internet la prima volta');
+    });
+  });
+})();
+
 boot();
 })();
 </script>
@@ -28131,6 +28549,58 @@ function enhance(){
 }
 new MutationObserver(enhance).observe(insp,{childList:true,subtree:true});
 enhance();
+})();
+</script>
+
+<script>
+/* anteprima flottante (picture in picture): la scheda «Inquadratura» resta fissa sullo schermo, si sposta trascinando l'intestazione e si allarga dal angolo in basso a destra */
+(function(){
+var card=document.getElementById('a-prev'),btn=document.getElementById('btnPip'),head=card&&card.querySelector('.pvhead');
+if(!card||!btn||!head)return;
+var KEY='ciak-pip-v1',st={on:false,x:null,y:null,w:380},ph=null;
+try{var r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&typeof r==='object')st=Object.assign(st,r)}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function clamp(){
+  var w=card.offsetWidth,h=card.offsetHeight;
+  st.x=Math.max(8,Math.min(window.innerWidth-w-8,st.x));
+  st.y=Math.max(8,Math.min(window.innerHeight-h-8,st.y));
+  card.style.left=st.x+'px';card.style.top=st.y+'px';
+}
+function apply(){
+  if(st.on){
+    if(!ph){ph=document.createElement('div');ph.style.gridArea='prev';ph.style.height=card.offsetHeight+'px';card.parentNode.insertBefore(ph,card)}
+    card.classList.add('pip');
+    st.w=Math.max(260,Math.min(st.w||380,window.innerWidth-16));card.style.width=st.w+'px';
+    if(st.x==null||st.y==null){st.x=window.innerWidth-st.w-16;st.y=window.innerHeight-card.offsetHeight-16}
+    clamp();
+  }else{
+    card.classList.remove('pip');card.style.width='';card.style.left='';card.style.top='';
+    if(ph){ph.remove();ph=null}
+  }
+  btn.setAttribute('aria-pressed',String(st.on));
+  var t=st.on?'Riporta l\'anteprima nella scheda':'Anteprima flottante: resta visibile mentre scorri le impostazioni';
+  btn.title=t;btn.setAttribute('aria-label',t);
+}
+btn.addEventListener('click',function(){st.on=!st.on;apply();save()});
+var drag=null;
+head.addEventListener('pointerdown',function(ev){
+  if(!st.on||ev.button>0||ev.target.closest('button,select,input'))return;
+  drag={dx:ev.clientX-st.x,dy:ev.clientY-st.y};head.classList.add('dragging');
+  try{head.setPointerCapture(ev.pointerId)}catch(e){}
+  ev.preventDefault();
+});
+head.addEventListener('pointermove',function(ev){
+  if(!drag)return;st.x=ev.clientX-drag.dx;st.y=ev.clientY-drag.dy;clamp();
+});
+function endDrag(){if(!drag)return;drag=null;head.classList.remove('dragging');save()}
+head.addEventListener('pointerup',endDrag);head.addEventListener('pointercancel',endDrag);
+/* larghezza scelta col maniglione di ridimensionamento */
+if(window.ResizeObserver)new ResizeObserver(function(){
+  if(!st.on||drag)return;
+  var w=Math.round(card.offsetWidth);if(Math.abs(w-st.w)>2){st.w=w;clamp();save()}
+}).observe(card);
+window.addEventListener('resize',function(){if(st.on)clamp()});
+apply();
 })();
 </script>
 
