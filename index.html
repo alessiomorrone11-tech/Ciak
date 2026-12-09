@@ -908,7 +908,8 @@ body.in3d #acBtn,body.in3d #tmFab,body.in3d #thBtn,body.in3d #thPanel{display:no
         <div id="ppSet" hidden></div>
         <div id="ppMood">
           <p class="hint" style="margin:0 0 12px">Lavagna a nodi: crea nodi principali e secondari collegati tra loro, dai un nome a ognuno e aggiungi annotazioni libere. Trascina per spostare, trascina lo sfondo per muoverti, Ctrl + rotella (o pizzico) per lo zoom.</p>
-          <div class="ppact"><span class="bdtip" id="bdTip">È tutto nel tuo tasto destro</span><span class="ppsp"></span><button type="button" class="btn" id="bdZo" aria-label="Riduci">−</button><button type="button" class="btn" id="bdZi" aria-label="Ingrandisci">+</button><button type="button" class="btn" id="bdFit">Adatta</button></div>
+          <div id="bdFsBox">
+          <div class="ppact"><span class="bdtip" id="bdTip">È tutto nel tuo tasto destro</span><span class="ppsp"></span><button type="button" class="btn" id="bdZo" aria-label="Riduci">−</button><button type="button" class="btn" id="bdZi" aria-label="Ingrandisci">+</button><button type="button" class="btn" id="bdFit">Adatta</button><button type="button" class="btn bdfsb" id="bdFs" aria-label="Schermo intero" title="Schermo intero"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="fsin"><path d="M9 3H3v6M3 3l7 7"/><path d="M15 21h6v-6M21 21l-7-7"/></g><g class="fsout"><path d="M10 4v6H4M10 10L3 3"/><path d="M14 20v-6h6M14 14l7 7"/></g></svg></button></div>
           <div class="bdmain"><div class="bd" id="bd"><div class="bdw" id="bdw"><svg class="bdl" id="bdl" aria-hidden="true"></svg></div><div class="bdcur-box" id="bdCur"></div><div class="bdh" id="bdHint">Lavagna vuota: clic destro e scegli «Nodo principale» per cominciare.</div></div>
           <div class="bdi" id="bdIns" hidden>
             <label>Descrizione<textarea id="insText" rows="2" maxlength="300" placeholder="Dettagli, riferimenti…"></textarea></label>
@@ -920,6 +921,7 @@ body.in3d #acBtn,body.in3d #tmFab,body.in3d #thBtn,body.in3d #thPanel{display:no
             <div class="bdlns" id="insLns"></div>
             <div class="ppact" style="margin:0"><input type="file" id="insFile" accept="image/*" hidden><input type="file" id="auFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac" hidden><button type="button" class="btn danger" id="insDel">Elimina nodo</button></div>
           </div></div>
+          </div>
         </div>
         <div id="ppChars" hidden>
           <p class="hint" style="margin:0 0 12px">Una scheda per ogni personaggio: aspetto, carattere, costume e note.</p>
@@ -25873,6 +25875,16 @@ b.addEventListener('click',function(){n.hidden=true;try{localStorage.setItem(K,'
 .bdcol{display:flex;gap:6px;align-items:center}
 .bdcol input[type=color]{width:44px;height:34px;padding:2px;flex:none}
 @media (max-width:600px){.bd{height:420px}}
+/* schermo intero della lavagna */
+.bdfsb .fsout{display:none}
+#bdFsBox.bdisfs .bdfsb .fsin{display:none}
+#bdFsBox.bdisfs .bdfsb .fsout{display:inline}
+#bdFsBox.bdisfs{position:fixed;inset:0;z-index:2147483000;box-sizing:border-box;padding:12px;background:var(--bg);display:flex;flex-direction:column;overflow:auto}
+#bdFsBox:fullscreen{box-sizing:border-box;padding:12px;background:var(--bg);display:flex;flex-direction:column;overflow:auto}
+#bdFsBox:-webkit-full-screen{box-sizing:border-box;padding:12px;background:var(--bg);display:flex;flex-direction:column;overflow:auto}
+#bdFsBox.bdisfs .bdmain{flex:1 1 auto;min-height:0;align-items:stretch}
+#bdFsBox.bdisfs .bdmain>.bd{height:auto;min-height:300px}
+#bdFsBox.bdisfs .bdmain>.bdi{max-height:none}
 /* schede personaggio */
 .ppchars{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
 .ppch{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -26885,6 +26897,31 @@ function chMenu(left,top,px,py){
 Q('#bdZi').addEventListener('click',function(){if(D)zoomAt(bd.clientWidth/2,bd.clientHeight/2,1.25)});
 Q('#bdZo').addEventListener('click',function(){if(D)zoomAt(bd.clientWidth/2,bd.clientHeight/2,.8)});
 Q('#bdFit').addEventListener('click',function(){if(D)fit()});
+/* schermo intero: Fullscreen API, con ripiego a tutto schermo "finto" dove non esiste (es. iPhone) */
+(function(){
+  var box=Q('#bdFsBox'),btn=Q('#bdFs'),tst=Q('#toast'),tstHome=tst&&tst.parentNode,fake=false;
+  function isFs(){return fake||(document.fullscreenElement||document.webkitFullscreenElement)===box}
+  function sync(){
+    var on=isFs();
+    box.classList.toggle('bdisfs',on);
+    btn.setAttribute('aria-label',on?'Esci da schermo intero':'Schermo intero');btn.title=on?'Esci da schermo intero (Esc)':'Schermo intero';
+    if(tst){if(on)box.appendChild(tst);else if(tstHome)tstHome.appendChild(tst)}
+  }
+  function enter(){
+    var f=box.requestFullscreen||box.webkitRequestFullscreen;
+    if(f){try{var p=f.call(box);if(p&&p.catch)p.catch(function(){fake=true;sync()});return}catch(e){}}
+    fake=true;sync();
+  }
+  function leave(){
+    if(fake){fake=false;sync();return}
+    var x=document.exitFullscreen||document.webkitExitFullscreen;if(x){try{var p=x.call(document);if(p&&p.catch)p.catch(function(){})}catch(e){}}
+  }
+  btn.addEventListener('click',function(){isFs()?leave():enter()});
+  document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&fake){fake=false;sync()}});
+  /* si esce dalla mood board (cambio scheda/progetto): chiudi lo schermo intero */
+  [Q('#ppTabSet'),Q('#ppTabCh'),Q('#ppProj')].forEach(function(el){if(el)el.addEventListener('click',function(){if(isFs())leave()})});
+})();
 bl.parentNode.addEventListener('click',function(ev){
   var x=ev.target.closest('[data-nx]');if(!x||!D)return;
   var id=x.getAttribute('data-nx');D.board.notes=D.board.notes.filter(function(n){return n.id!==id});if(selId===id)selId=null;saveNow();renderBoard();
